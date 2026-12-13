@@ -36,7 +36,7 @@ function bars(style: WindowStyle, w: number, h: number): [number, number, number
   return [[0, y, w - 0.04, 0.045], [0, (y - h / 2) / 2, w - 0.04, 0.035], [0, (y - h / 2) / 2, 0.045, y + h / 2], spoke(Math.PI / 4), spoke(Math.PI / 2), spoke((Math.PI * 3) / 4)]
 }
 
-export function Window({ spec, glass: { w, h, y }, u, wall, cloth }: { spec: WindowSpec; glass: Glass; /** Where the opening starts along the wall, for its paper. */ u: number; wall: THREE.Material; cloth: THREE.Material }) {
+export function Window({ spec, glass: { w, h, y }, u, wall, on, cloth }: { spec: WindowSpec; glass: Glass; /** Where the opening starts along the wall, for its paper. */ u: number; wall: THREE.Material; on: 'walls' | 'back'; cloth: THREE.Material }) {
   const { style, cover } = spec, bent = curved(style), rod = ROD - y, colour = frameOf(spec)
   const paint = <meshStandardMaterial color={colour} roughness={style === 'steel' ? 0.42 : 0.55} metalness={style === 'steel' ? 0.35 : 0} />
   const shapes = useMemo(() => {
@@ -51,7 +51,7 @@ export function Window({ spec, glass: { w, h, y }, u, wall, cloth }: { spec: Win
     <>
       {shapes ? (
         <>
-          <mesh geometry={shapes.fill} material={wall} castShadow receiveShadow {...pickSurface('walls')} />
+          <mesh geometry={shapes.fill} material={wall} castShadow receiveShadow {...pickSurface(on)} />
           <mesh geometry={shapes.jamb} position={[0, 0, -0.18]} receiveShadow>{paint}</mesh>
           <mesh geometry={shapes.sash} position={[0, 0, -0.145]} castShadow>{paint}</mesh>
           <mesh geometry={shapes.casing} castShadow receiveShadow>{paint}</mesh>

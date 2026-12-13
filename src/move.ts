@@ -121,7 +121,7 @@ export const panels = (plan: Plan): Panel[] => [
   ...plan.pieces.filter((p) => kindOf(p.id) === 'wall').map((p) => { const wall = wallOf(p), [w, h] = size(p.id); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y + h / 2, w, h } }),
   ...plan.posters.map((p) => { const wall = wallOf(p), [w, h] = artSize(p); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y, w, h } }),
 ]
-const openings = (): [Wall, number, number, number][] => [['left', ROOM.window.z - ROOM.window.w / 2 - 0.35, ROOM.window.z + ROOM.window.w / 2 + 0.35, ROOM.window.sill - 0.05], ['right', ROOM.door.z - 0.55, ROOM.door.z + 0.55, 0]]
+const openings = (): [Wall, number, number, number][] => [...(ROOM.window.wall === 'none' ? [] : [[ROOM.window.wall, ROOM.window.t - ROOM.window.w / 2 - 0.35, ROOM.window.t + ROOM.window.w / 2 + 0.35, ROOM.window.sill - 0.05] as [Wall, number, number, number]]), ['right', ROOM.door.z - 0.55, ROOM.door.z + 0.55, 0]]
 export const panelBlocked = (p: Panel, all: Panel[]) =>
   Math.abs(p.t) + p.w / 2 > (p.wall === 'back' ? W : D) / 2 - 0.02 || p.y + p.h / 2 > H - 0.05 || p.y - p.h / 2 < 0.15 ||
   openings().some(([wall, a, b, y]) => wall === p.wall && p.t + p.w / 2 > a && p.t - p.w / 2 < b && p.y + p.h / 2 > y) ||
@@ -244,8 +244,11 @@ export function nudge(plan: Plan, key: string, dx: number, dy: number): Spot | n
  */
 export function settle(base: Placed[], pins: Pins): Placed[] {
   const out = base.map((p) => ({ ...p })), was = new Map(base.map((p) => [p.key, p])), fixed = new Set<string>(), copy = (k: string) => Math.max(0, Number(k.split('-').at(-1)) - 1 || 0)
-  const pin = (p: Placed) => { const s = spotsOf(pins[`${p.zone}:${p.id}`], p.id)[copy(p.key)]; return s && { ...s, rot: Number.isNaN(s.rot) ? p.rot : s.rot } }
+  let pin = (p: Placed) => { const s = spotsOf(pins[`${p.zone}:${p.id}`], p.id)[copy(p.key)]; return s && { ...s, rot: Number.isNaN(s.rot) ? p.rot : s.rot } }
   const set = (p: Placed, s: Spot) => Object.assign(p, { x: s.x, y: s.y, z: s.z, rot: s.rot })
+  // A plan seen from above gives a lamp the same place as the table under it. It belongs on the table, not inside it.
+  const tables = surfaces(out.map((p) => { const s = pin(p); return s ? { ...p, ...s, y: 0 } : p })).filter((f) => !f.board), given = pin
+  pin = (p: Placed) => { const s = given(p); if (!s || kindOf(p.id) !== 'top' || s.y >= 0.03) return s; const on = tables.find((f) => { const [a, b] = local(f, s.x, s.z); return Math.abs(a) < f.hw && Math.abs(b) < f.hd }); return on ? { ...s, y: on.y } : s }
   for (const p of out) {
     const s = pin(p), kind = kindOf(p.id); if (!s || (kind === 'top' && s.y >= 0.03)) continue
     if (kind === 'wall') { const h = size(p.id)[1], panel: Panel = { key: p.key, wall: wallOf(s), t: wallOf(s) === 'back' ? s.x : s.z, y: (s.y || p.y) + h / 2, w: size(p.id)[0], h }; if (panelBlocked(panel, [])) continue; set(p, panelSpot(panel, size(p.id)[2] / 2 + 0.004, h / 2)) }
@@ -285,3 +288,5 @@ export const rehome = (id: string, pieces: Placed[], at?: number[]): Spot | null
   if (kindOf(id) === 'floor') return nearestFree(id, inside(id, from), pieces, 3)
   return own && kindOf(id) === 'top' && own.y >= 0.03 && role(id) !== 'cushions' && role(id) !== 'screen' ? shelfFor(id, from, pieces) : null
 }
+/** Furniture that a photograph shows against a wall stands flush against it here too, though this one may be a little deeper. */
+export const flush = (id: string, at: number[], spots: Spot[]) => { const next = atOf(spots.map((s) => (s.y < 0.03 ? snap(id, s) : s)), id); return next.join() === at.join() ? null : next }

@@ -143,7 +143,16 @@ export const SURFACES: Record<Surface, string> = { back: 'Back wall', walls: 'Si
 export const WINDOWS = ['panes', 'clear', 'steel', 'arched', 'tall', 'round'] as const
 export const COVERS = ['curtains', 'blind'] as const
 export type WindowStyle = (typeof WINDOWS)[number]
-export type WindowSpec = { style: WindowStyle; frame?: string; cover: (typeof COVERS)[number] }
+/** The wall it is in. none is a room without a window, lit from inside. */
+export const WINDOW_WALLS = ['left', 'back', 'right', 'none'] as const
+export type WindowWall = (typeof WINDOW_WALLS)[number]
+/** at is [along, width] in metres: how far its middle is from the middle of the wall, to the right on the back wall and to the front on a side wall, and how wide it is. */
+export type WindowSpec = { style: WindowStyle; frame?: string; cover: (typeof COVERS)[number]; wall?: WindowWall; at?: [number, number] }
+/** The wall and place of a Window line, with nothing that says what is usual anyway. */
+export const windowPlace = (p: { wall?: unknown; at?: unknown }): Pick<WindowSpec, 'wall' | 'at'> => {
+  const wall = WINDOW_WALLS.find((w) => w === p.wall), at = Array.isArray(p.at) && p.at.length === 2 && p.at.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (p.at as [number, number]) : undefined
+  return { ...(wall && wall !== 'left' ? { wall } : {}), ...(at && wall !== 'none' ? { at } : {}) }
+}
 /** What every room has unless its program says otherwise. */
 export const PLAIN_WINDOW: WindowSpec = { style: 'panes', cover: 'curtains' }
 export const WINDOW_NAMES: Record<WindowStyle, string> = { panes: 'Classic panes', clear: 'Clear glass', steel: 'Steel grid', arched: 'Arched', tall: 'Floor to ceiling', round: 'Round' }
@@ -179,10 +188,10 @@ export type ZoneSpec = { kind: (typeof KINDS)[number]; name: string; place: Plac
 export const artSize = (p: { format: Format; cols?: number }): [number, number] => (p.format === 'gallery' ? [galleryWidth(p.cols), GALLERY_SIZE[1]] : ART[p.format])
 export type PosterSpec = { cols?: number; seen?: boolean; brief?: string; at?: number[]; format: Format; title: string; style: (typeof POSTERS)[number]; colors: string[]; zone: (typeof KINDS)[number] }
 export type TileSpec = { name: string; center: (typeof TILE_CENTERS)[number]; corner: (typeof TILE_CORNERS)[number]; line: (typeof TILE_LINES)[number]; colors: string[] }
-export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View; size?: Size; window?: WindowSpec }
+export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View; size?: Size; window?: WindowSpec; /** What turns the room's own light into that of a photograph. #808080 changes nothing, lighter is brighter, orange is warmer. */ tone?: string }
 export type MomentSpec = { time: number; label: string }
 export type DialSpec = { effect: (typeof EFFECTS)[number]; label: string; low: string; high: string; value: number }
-export const ROOM = { W: 4.8, D: 4.4, H: 2.7, window: { z: -0.15, w: 1.9, sill: 0.85, top: 2.3 }, door: { z: 1.45, w: 0.9, h: 2.08 } }
+export const ROOM = { W: 4.8, D: 4.4, H: 2.7, window: { wall: 'left' as WindowWall, t: -0.15, w: 1.9, sill: 0.85, top: 2.3 }, door: { z: 1.45, w: 0.9, h: 2.08 } }
 
 /** Width from the window wall to the door wall, and depth from the back wall to the front, in metres. */
 export type Size = [number, number]
@@ -201,10 +210,19 @@ export const BEHIND = 2.6
  */
 export const H = ROOM.H
 export let W = ROOM.W, D = ROOM.D, END = D / 2 + 1.5 + BEHIND, DX = 0, DZ = 0
-export function sizeRoom(size: Size = STANDARD) {
-  if (W === size[0] && D === size[1]) return
+export function sizeRoom(size: Size = STANDARD, window?: WindowSpec) {
+  if (W !== size[0] || D !== size[1]) resize(size)
+  // A deeper room gets a wider window. Wherever it is asked for, it stays clear of the corners and the door.
+  const w = ROOM.window, wall = window?.wall ?? 'left', back = wall === 'back', half = (back ? W : D) / 2, edge = window?.style === 'tall' ? 0.1 : 0
+  const from = 0.2 - half + edge, to = (wall === 'right' ? ROOM.door.z - 0.6 : half + (back ? -0.2 : 0.4)) - edge
+  w.wall = wall; w.w = Math.min(to - from, Math.max(0.7, window?.at?.[1] ?? 1.9 + (back ? 0 : DZ / 2)))
+  w.t = Math.max(from + w.w / 2, Math.min(to - w.w / 2, window?.at?.[0] ?? (back ? 0 : -0.15)))
+}
+/** Where a wall with a window in it stands and which way it looks, so that all that belongs to a window is drawn once, for the left wall, and turned. */
+export const facing = () => { const { wall, t } = ROOM.window; return wall === 'back' ? { x: t, z: -D / 2, turn: -Math.PI / 2, span: D } : wall === 'right' ? { x: W / 2, z: t, turn: Math.PI, span: W } : { x: -W / 2, z: t, turn: 0, span: W } }
+function resize(size: Size) {
   W = size[0]; D = size[1]; DX = W - STANDARD[0]; DZ = D - STANDARD[1]; END = D / 2 + 1.5 + BEHIND; ROOM.W = W; ROOM.D = D
-  // The door keeps its distance to the front, and a deeper room gets a wider window.
-  ROOM.door.z = 1.45 + DZ / 2; ROOM.window.w = 1.9 + DZ / 2
+  // The door keeps its distance to the front.
+  ROOM.door.z = 1.45 + DZ / 2
   SPAN.back = [W, H]; SPAN.walls = [5.9 + DZ, H]; SPAN.floor = [W, D]; SPAN.ceiling = [W, D]
 }

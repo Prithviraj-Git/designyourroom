@@ -2,7 +2,7 @@ import { mergeStatements } from '@openuidev/react-lang'
 import { CATALOG, PLACES, sizeOf, STANDARD, type FinishSpec, type Size, type WindowSpec, type Surface, type Place, type PosterSpec, type Role } from './catalog'
 import { KIT } from './kit'
 import { isMade, madeSpec } from './made'
-import { atOf, company, followers, kindOf, reach, ROT, type Plan, type Spot } from './move'
+import { atOf, company, flush, followers, kindOf, reach, ROT, spotsOf, type Plan, type Spot } from './move'
 import { solve } from './layout'
 import { noteFor } from './shuffle'
 import type { Design, Ref } from './store'
@@ -86,26 +86,41 @@ export function writeShuffle(program: string, d: Design, places: { kind: string;
   return mergeStatements(program, lines.join('\n'))
 }
 /** The Shell line as it stands, with some of it changed. Null when part of it has no line of its own to point at. */
-function shellLine(program: string, d: Design, o: { floor?: string; wall?: string; accent?: string; names?: string[]; size?: Size; window?: string | null } = {}): string | null {
+function shellLine(program: string, d: Design, o: { floor?: string; wall?: string; accent?: string; names?: string[]; size?: Size; window?: string | null; tone?: string | null; time?: number } = {}): string | null {
   const refs = d.refs ?? {}, s = d.shell, shell = refs.shell?.ref, all = s.finishes ?? []
   if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || (o.window === undefined && s.window && !has(program, refs.window?.ref)) || (!o.names && all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref)))) return null
   const names = o.names ?? all.map((f) => refs[`finish:${f.on}`].ref!), floor = o.floor ?? s.floor, size = sizeOf(o.size ?? s.size)
-  const args = [q(floor), q(o.wall ?? s.wall), q(o.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null', size ? `[${size.join(', ')}]` : 'null', o.window === undefined ? (s.window && refs.window?.ref) || 'null' : o.window ?? 'null']
+  const args = [q(floor), q(o.wall ?? s.wall), q(o.accent ?? s.accent), q(o.time ?? s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null', size ? `[${size.join(', ')}]` : 'null', o.window === undefined ? (s.window && refs.window?.ref) || 'null' : o.window ?? 'null', (o.tone === undefined ? s.tone : o.tone) ? q(o.tone ?? s.tone!) : 'null']
   while (args.at(-1) === 'null') args.pop()
   return `${shell} = Shell(${args.join(', ')})`
 }
 /** Another window. The usual white one with curtains needs no line, so going back to it takes the line's name out again. */
 export function writeWindow(program: string, d: Design, w: WindowSpec): string | null {
-  const usual = w.style === 'panes' && !w.frame && w.cover === 'curtains', old = d.refs?.window?.ref, name = has(program, old) ? old : line(program, 'window') ? 'window_itself' : 'window'
+  const usual = w.style === 'panes' && !w.frame && w.cover === 'curtains' && !w.wall && !w.at, old = d.refs?.window?.ref, name = has(program, old) ? old : line(program, 'window') ? 'window_itself' : 'window'
   const shell = shellLine(program, d, { window: usual ? null : name }); if (!shell) return null
-  return mergeStatements(program, usual ? shell : `${shell}\n${name} = ${call('Window', [w.style, w.frame, w.cover === 'curtains' ? null : w.cover])}`)
+  return mergeStatements(program, usual ? shell : `${shell}\n${name} = ${call('Window', [w.style, w.frame, w.cover === 'curtains' ? null : w.cover, w.wall, w.at])}`)
+}
+/** The light of a photograph, laid over the room's own. */
+export const writeTone = (program: string, d: Design, tone: string | null): string | null => { const next = shellLine(program, d, { tone }); return next && mergeStatements(program, next) }
+/** The arguments of a Shell line as text. A name that stands for another line keeps no quotes. */
+const argsOf = (l?: string): string[] | null => { const m = /=\s*Shell\((.*)\)\s*$/.exec(l ?? ''); return m && (m[1].match(/"(?:[^"\\]|\\.)*"|\[[^\]]*\]|[^,\s[\]"]+/g) ?? null) }
+/** A correction may repaint the room, but its hour, size, window and light were measured, so those stay as they were. */
+export function holdShell(was: string, now: string, d: Design): string {
+  const shell = d.refs?.shell?.ref, a = has(was, shell) ? argsOf(line(was, shell)) : null, b = has(now, shell) ? argsOf(line(now, shell)) : null, pane = d.refs?.window?.ref; if (!a || !b) return now
+  const next = Array.from({ length: 12 }, (_, i) => ([3, 9, 10, 11].includes(i) ? a[i] : b[i]) ?? 'null'); while (next.at(-1) === 'null') next.pop()
+  return mergeStatements(now, [`${shell} = Shell(${next.join(', ')})`, ...(has(was, pane) ? [line(was, pane)!] : [])].join('\n'))
+}
+/** After a photograph: everything that came with a place near a wall stands flush against it. */
+export function writeFlush(program: string, d: Design): string {
+  const lines = Object.entries(d.refs ?? {}).flatMap(([k, r]) => { const id = k.slice(k.indexOf(':') + 1); if (!r.pin || !CATALOG[id] || !has(program, r.ref)) return []; const at = flush(id, r.pin, spotsOf(r.pin, id).map((s) => ({ ...s, rot: Number.isNaN(s.rot) ? 0 : s.rot }))); return at ? [pieceLine(r.ref, id, { ...r, pin: at })] : [] })
+  return lines.length ? mergeStatements(program, lines.join('\n')) : program
 }
 /** Moves the walls. */
 export function writeSize(program: string, d: Design, plan: Plan, size: Size): string | null {
   const next = shellLine(program, d, { size }); return next && keepToWalls(program, mergeStatements(program, next), d, plan, size)
 }
-/** The size in a program's Shell line. It is the only list of two numbers there. */
-export const sizeIn = (program: string): Size => { const m = /=\s*Shell\([^\n]*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*(?:,\s*\w+\s*)?\)/.exec(program); return (m && sizeOf([Number(m[1]), Number(m[2])])) || STANDARD }
+/** The size in a program's Shell line. It is the only list of two numbers there, with at most the window's name and the tone after it. */
+export const sizeIn = (program: string): Size => { const m = /=\s*Shell\([^\n]*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*(?:,\s*\w+\s*)?(?:,\s*"#\w+"\s*)?\)/.exec(program); return (m && sizeOf([Number(m[1]), Number(m[2])])) || STANDARD }
 /**
  * When walls move, what was put against one by hand goes with it, and whatever stands on that comes along. The rest stays
  * where it was put. Lines that the same change already rewrote are left alone.

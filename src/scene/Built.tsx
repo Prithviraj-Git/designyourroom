@@ -59,6 +59,8 @@ function Finish({ p, tex, baked: vertexColors = false }: { p: PartSpec; baked?: 
     case 'wood': return <meshStandardMaterial vertexColors={vertexColors} color={color} map={greyGrain(tex.wood)} roughness={0.52} envMapIntensity={0.9} />
     case 'metal': return <meshStandardMaterial vertexColors={vertexColors} color={color} metalness={0.95} roughness={0.32} envMapIntensity={1.3} />
     case 'glass': return <meshPhysicalMaterial color={color} transparent opacity={0.07} roughness={0.03} metalness={0} clearcoat={1} envMapIntensity={2.4} side={THREE.DoubleSide} depthWrite={false} />
+    case 'frosted': return <meshPhysicalMaterial vertexColors={vertexColors} color={color} roughness={0.34} clearcoat={0.7} clearcoatRoughness={0.3} envMapIntensity={1.1} />
+    case 'mirror': return <meshStandardMaterial vertexColors={vertexColors} color={color} metalness={1} roughness={0.04} envMapIntensity={1.5} />
     case 'water': return <meshPhysicalMaterial color={color} transparent opacity={0.24} roughness={0.06} envMapIntensity={1.4} depthWrite={false} />
     case 'ceramic': return <meshPhysicalMaterial vertexColors={vertexColors} color={color} roughness={0.28} clearcoat={0.8} clearcoatRoughness={0.15} side={THREE.DoubleSide} />
     case 'fabric': return <meshPhysicalMaterial vertexColors={vertexColors} color={color} roughness={0.95} bumpMap={cloth} bumpScale={1.4} sheen={0.5} sheenRoughness={0.6} side={THREE.DoubleSide} />
@@ -131,7 +133,7 @@ function Assembly({ id, parts, done }: { id: string; parts: PartSpec[]; done: bo
   // While it is being built each part drops in on its own. Once the last has landed it becomes one solid thing.
   const [solid, setSolid] = useState(done); useEffect(() => { if (!done) { setSolid(false); return } if (solid) return; const t = setTimeout(() => setSolid(true), 1200); return () => clearTimeout(t) }, [done])
   // Only things that really light a room get a light of their own.
-  const lamp = Math.max(w, h) > 0.45 || /\blamp|lantern/i.test(CATALOG[id].label) ? parts.find((p) => p.finish === 'glow') : undefined
+  const lamp = (Math.max(w, h) > 0.45 && !/\b(pc|computer|tower|speaker|amp|amplifier|router|monitor|fridge|printer)\b/i.test(CATALOG[id].label)) || /\blamp|lantern/i.test(CATALOG[id].label) ? parts.find((p) => p.finish === 'glow') : undefined
   useFrame(() => { if (light.current) light.current.intensity = live.lamps * (h > 0.45 ? 1.5 : 0.4) })
   useEffect(() => stir(), [done, parts.length])
   return (

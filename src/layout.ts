@@ -1,6 +1,6 @@
 import { KIT } from './kit'
 import { hangs, isMade } from './made'
-import { BOARDS, boxOf, hits, kindOf, panelBlocked, rehome, ROT, settle, spotsOf, surfaces, type Pins } from './move'
+import { BOARDS, boxOf, hits, kindOf, panelBlocked, rehome, ROT, settle, spotsOf, support, surfaces, type Pins } from './move'
 import { ART, CATALOG, D, DX, DZ, H, MATTRESS, ROOM, STANDARD, W, type Place, type PosterSpec, type ZoneSpec, artSize } from './catalog'
 
 /** The AI says what and roughly where. This file does the geometry: nothing overlaps, blocks the door or covers the window. */
@@ -15,7 +15,7 @@ type WallRect = { wall: Wall; t0: number; t1: number; y0: number; y1: number }
 const wide = (v: number) => v * (W / STANDARD[0]), deep = (v: number) => v * (D / STANDARD[1])
 const prefs = (): Record<Place, [Wall, number]> => ({
   'back-left': ['back', wide(-1.2)], 'back-center': ['back', 0], 'back-right': ['back', wide(1.2)],
-  window: ['left', ROOM.window.z], 'left-back': ['left', deep(-1.4)], 'left-front': ['left', deep(1.1)],
+  window: ROOM.window.wall === 'none' ? ['left', -0.15] : [ROOM.window.wall, ROOM.window.t], 'left-back': ['left', deep(-1.4)], 'left-front': ['left', deep(1.1)],
   'right-back': ['right', deep(-1.2)], 'right-front': ['right', deep(0.3)],
 })
 const size = (id: string) => CATALOG[id].size
@@ -118,6 +118,9 @@ type Plan = { pieces: Placed[]; posters: PlacedPoster[]; dropped: string[]; move
 export function solve(zones: ZoneSpec[], posters: PosterSpec[], pins: Pins = {}): Plan {
   const plan = automatic(zones, posters)
   if (!Object.values(pins).some(Boolean)) return plan
+  // A bed gets a matching pair of nightstands from one line. Given the place of only one, there is only one.
+  const single = (p: Placed) => CATALOG[p.id].role === 'side' && !p.key.endsWith('-1') && spotsOf(pins[`${p.zone}:${p.id}`], p.id).length === 1
+  const spare = plan.pieces.filter(single); plan.pieces = plan.pieces.filter((p) => !single(p) && !spare.some((s) => kindOf(p.id) === 'top' && p.y > 0.1 && p.zone === s.zone && support(p, [s]) === s.key))
   // What the planner found no room for, but a person did, goes back first.
   const back = plan.lost.flatMap(({ id, zone }) => { const s = kindOf(id) === 'top' ? spotsOf(pins[`${zone}:${id}`], id)[0] : undefined; return s && s.y >= 0.03 ? [{ key: `${id}-${zone}-1`, id, ...s, rot: Number.isNaN(s.rot) ? 0 : s.rot, order: plan.pieces.length, decor: false, zone }] : [] }), held = new Set(back.map((p) => p.key))
   const pieces = settle([...plan.pieces, ...back], pins), dropped = [...plan.dropped]
@@ -147,7 +150,7 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
   let moved = 0
   const solids: Rect[] = [[W / 2 - 0.85, W / 2, ROOM.door.z - 0.5, ROOM.door.z + 0.5]]
   const views: Rect[] = [], rugs: Rect[] = [], walls: WallRect[] = [
-    { wall: 'left', t0: ROOM.window.z - ROOM.window.w / 2 - 0.35, t1: ROOM.window.z + ROOM.window.w / 2 + 0.35, y0: ROOM.window.sill, y1: H },
+    ...(ROOM.window.wall === 'none' ? [] : [{ wall: ROOM.window.wall, t0: ROOM.window.t - ROOM.window.w / 2 - 0.35, t1: ROOM.window.t + ROOM.window.w / 2 + 0.35, y0: ROOM.window.sill, y1: H }]),
     { wall: 'right', t0: ROOM.door.z - 0.55, t1: ROOM.door.z + 0.55, y0: 0, y1: H },
   ]
   const out: Placed[] = [], dropped: string[] = [], lost: Plan['lost'] = [], anchors: Record<string, [Wall, number]> = {}
@@ -233,11 +236,12 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       if (!m) return false
       solids.push(footprint(id, m.x, m.z, m.rot)); out.push({ key: keyOf(id, zone.kind), id, x: m.x, y: 0, z: m.z, rot: m.rot, order: order++, decor: false, zone: zone.kind }); return true
     }
+    const { wall: lit, t: middle, w: opening } = ROOM.window
     for (let x = -W / 2 + r + 0.05; x <= W / 2 - r - 0.05; x += 0.1) for (let z = -D / 2 + r + 0.05; z <= D / 2 - r; z += 0.1) {
       const edge = Math.min(x + W / 2, W / 2 - x, z + D / 2) - r
-      const tall = h > 1.5 && x < -W / 2 + 0.6 && Math.abs(z - ROOM.window.z) < ROOM.window.w / 2 + 0.3
+      const away = lit === 'left' ? x + W / 2 : lit === 'right' ? W / 2 - x : lit === 'back' ? z + D / 2 : 9, beside = Math.abs((lit === 'back' ? x : z) - middle) - opening / 2, tall = h > 1.5 && away < 0.6 && beside < 0.3
       // A shelf has its back to a wall, and never stands in the window.
-      if (CATALOG[id].role === 'shelf' && (tall || edge > 0.14 || (x < -W / 2 + r + 0.2 && Math.abs(z - ROOM.window.z) < ROOM.window.w / 2 + 0.45))) continue
+      if (CATALOG[id].role === 'shelf' && (tall || edge > 0.14 || (away < r + 0.2 && beside < 0.45))) continue
       // Something made for this person is the star of the room, so it stays out of the front left corner, where it is hardest to see.
       const cost = edge * 5 + Math.hypot(x - ax, z - az) + (z > deep(1.3) ? 0.6 : 0) + (h > 0.5 ? Math.max(0, z - deep(0.7)) * 1.8 : 0) + (CATALOG[id].role === 'shelf' && z > -D / 2 + r + 0.2 ? 1.6 : 0) + (star ? (x < wide(-1.4) ? 1.8 : 0) : 0) + (isMade(id) || star ? Math.max(0, z - r * 0.2 + 0.3) * 1.5 + Math.max(0, -x) * (z > 0 ? 3 : 0.4) : 0)
       if (best && cost >= best.cost) continue

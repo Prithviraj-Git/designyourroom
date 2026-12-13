@@ -229,3 +229,11 @@ input[type=range] { appearance: none }
   main:not(.on) form { flex-wrap: wrap } main:not(.on) form input { flex-basis: calc(100% - 52px) } main:not(.on) .go { flex: 1 } .ideas button { font-size: 14px; padding: 0 12px }
 }
 @media (prefers-reduced-motion: reduce) { .about, .side, .again, .status span { animation: none } .ask, h1 { transition: none } }
+/* The photo and the room built from it, one over the other. */
+.match { margin: auto; padding: 0; border: 0; background: none; max-width: none; max-height: none; text-align: center; overflow: visible } .match::backdrop { background: rgba(26, 20, 15, .72); backdrop-filter: blur(10px) }
+.match figure { position: relative; margin: 0; border-radius: var(--r1); overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, .45); background: var(--well) }
+.match img { display: block; width: auto; height: auto; max-width: min(1280px, 92vw); max-height: calc(100vh - 150px); min-height: min(60vh, 420px); object-fit: cover } .match img.room { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; clip-path: inset(0 0 0 var(--at)) }
+.match figure > i { position: absolute; top: 0; bottom: 0; left: var(--at); width: 2px; margin-left: -1px; background: #fffdf9; pointer-events: none } .match figure > i::after { content: '‹ ›'; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 38px; height: 38px; border-radius: 50%; background: #fffdf9; color: var(--ink); font: 700 17px/35px system-ui; box-shadow: 0 2px 12px rgba(0, 0, 0, .35) }
+.match figcaption { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-between; pointer-events: none } .match figcaption span { background: var(--ink); color: var(--paper); border-radius: var(--r1); padding: 5px 11px; font-size: 13.5px; transition: opacity .2s }
+.match input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize } .match figure:has(input:focus-visible) { outline: 3px solid #fffdf9; outline-offset: 2px }
+.match .done { height: 46px; margin-top: 16px; padding: 0 22px; border-radius: var(--r1); background: var(--paper); color: var(--ink); font-weight: 620 } .match .done:hover { background: #fffdf9 }

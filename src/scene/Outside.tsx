@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { drawn, skinKey, W, type FinishSpec, type View } from '../catalog'
+import { drawn, facing, ROOM, skinKey, W, type FinishSpec, type View } from '../catalog'
 import { skinOf, startSkin, stillUp } from '../skins'
 import { stocked } from '../stock'
 import { getState, useStore } from '../store'
@@ -13,11 +13,11 @@ import { live } from './live'
 const vertex = /* glsl */ `varying vec3 vPos; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`
 // Sampled by direction, like a world environment in Blender: distant land stays distant and slides past the frame as you move.
 const fragment = /* glsl */ `
-varying vec3 vPos; uniform sampler2D a, b; uniform float blend, gain, stars, ready; uniform vec3 tint, plain, high, low; uniform float relit, lit, wide, turn, haze;
+varying vec3 vPos; uniform sampler2D a, b; uniform float blend, gain, stars, ready; uniform vec3 tint, plain, high, low; uniform float relit, lit, wide, turn, haze, side, bright;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 d = normalize(vPos - cameraPosition);
-  float az = degrees(atan(-d.x, -d.z)), el = degrees(asin(d.y));
+  float az = degrees(atan(-d.x, -d.z)) + side, el = degrees(asin(d.y));
   vec2 uv = clamp(vec2((82.0 - (38.0 + (az - 38.0) * wide) + turn) / 85.0, (el * wide + 30.0) / 60.0), 0.001, 0.999);
   vec3 c; float l, open = 1.0;
   if (relit > 0.5) {
@@ -35,7 +35,7 @@ void main() {
   }
   vec2 g = vec2(az, el) * 5.0, cell = floor(g); float h = hash(cell);
   c += open * stars * step(0.94, h) * smoothstep(0.16, 0.0, length(fract(g) - 0.3 - 0.4 * vec2(hash(cell + 3.1), hash(cell + 7.7)))) * smoothstep(0.03, 0.07, l) * smoothstep(3.0, 9.0, el) * h;
-  gl_FragColor = vec4(mix(plain, c, ready), 1.0);
+  gl_FragColor = vec4((mix(plain, c, ready)) * bright, 1.0);
 }`
 
 type Shot = { h: number; file: string }
@@ -57,7 +57,7 @@ export function Outside({ view: now, own }: { view: View | 'own'; own?: FinishSp
   // Until a drawing is ready, the place that was there stays in the window, so nobody looks at a flat colour while they wait.
   const last = useRef<View>('mountains'); if (now !== 'own') last.current = now
   const mine = art ? asked : undefined, view: View = now === 'own' ? last.current : now, town = mine ? undefined : TOWNS[view], shots: Shot[] = useMemo(() => town ? town.files.map((file, h) => ({ h, file })) : mine ? [] : (VIEWS as Record<string, Shot[]>)[view], [town, view, !mine])
-  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, side: THREE.BackSide, toneMapped: false, uniforms: { a: { value: null }, b: { value: null }, blend: { value: 0 }, gain: { value: 1 }, stars: { value: 0 }, ready: { value: 0 }, tint: { value: new THREE.Color() }, plain: { value: new THREE.Color('#b9c9da') }, high: { value: new THREE.Color() }, low: { value: new THREE.Color() }, wide: { value: 1 }, turn: { value: 0 }, relit: { value: 0 }, lit: { value: 0 }, haze: { value: 0 } } }), [])
+  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, side: THREE.BackSide, toneMapped: false, uniforms: { bright: { value: 1 }, side: { value: 0 }, a: { value: null }, b: { value: null }, blend: { value: 0 }, gain: { value: 1 }, stars: { value: 0 }, ready: { value: 0 }, tint: { value: new THREE.Color() }, plain: { value: new THREE.Color('#b9c9da') }, high: { value: new THREE.Color() }, low: { value: new THREE.Color() }, wide: { value: 1 }, turn: { value: 0 }, relit: { value: 0 }, lit: { value: 0 }, haze: { value: 0 } } }), [])
   const tex = useMemo<(THREE.Texture | null)[]>(() => shots.map(() => null), [shots])
   useEffect(() => {
     let on = true; const loader = new THREE.TextureLoader(), from = live.hour
@@ -74,7 +74,8 @@ export function Outside({ view: now, own }: { view: View | 'own'; own?: FinishSp
     return () => { on = false; tex.forEach((t) => t?.dispose()) }
   }, [shots, tex])
   useFrame((_, dt) => {
-    const u = mat.uniforms
+    // The photographs were framed for a window on the left, seen from the side. Through any other wall the same middle of the picture is looked at.
+    const u = mat.uniforms; u.bright.value = 1 / live.dim; u.side.value = ROOM.window.wall === 'back' ? 38 : ROOM.window.wall === 'right' ? 76 : 0
     if (mine) {
       // A drawing is lit by the same clock, unless it is a place with lights of its own, like space or a city at night.
       u.relit.value = 0; u.blend.value = 0; u.turn.value = 0; u.wide.value = 1.9; if (art) u.a.value = u.b.value = art; u.plain.value.set(mine.colors[0]); u.ready.value = THREE.MathUtils.damp(u.ready.value, art ? 1 : 0, 4, Math.min(dt, 0.05))
@@ -99,7 +100,8 @@ export function Outside({ view: now, own }: { view: View | 'own'; own?: FinishSp
     u.gain.value = ramp(live.el, [[-16, 0.035], [-9, 0.1], [-4, 0.5], [0, 1.3], [8, 1.9], [30, 2.3]])
     const n = ramp(live.el, [[-12, 1], [-3, 0]]); u.tint.value.setRGB(1 - 0.45 * n, 1 - 0.28 * n, 1 + 0.5 * n); u.stars.value = ramp(live.el, [[-15, 0.9], [-8, 0]])
   })
-  return <group name="outside"><mesh material={mat} frustumCulled={false}><sphereGeometry args={[24, 48, 24, -Math.PI / 2, Math.PI]} /></mesh><Balcony /></group>
+  const f = facing()
+  return <group name="outside" position={[f.x, 0, f.z]} rotation={[0, f.turn, 0]}><group position={[W / 2, 0, 0.15]}><mesh material={mat} frustumCulled={false}><sphereGeometry args={[24, 48, 24, -Math.PI / 2, Math.PI]} /></mesh><Balcony /></group></group>
 }
 
 /** The plant out there is the heaviest thing on the first screen and the least looked at, so it comes after the room. */

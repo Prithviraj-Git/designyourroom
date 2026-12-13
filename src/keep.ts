@@ -2,7 +2,7 @@
  * What stays after a reload. The room is only its OpenUI program, so keeping the room means keeping that text.
  * Finished drawings and built objects are kept beside it, so coming back never asks the AI for the same thing twice.
  */
-export type Saved = { program: string; past: string[]; wishes: string[]; sample?: boolean; time?: number; view?: string; dials?: Record<string, number>; /** Emptied by hand: offered again on the first screen, not reopened. */ away?: boolean; /** Came from a link, and its visitor has not asked the AI for anything yet. */ gift?: boolean }
+export type Saved = { /** Where the photograph it was built from was taken. The photograph itself is kept beside it, in this browser only. */ eye?: { pos: [number, number, number]; look: [number, number, number]; fov: number }; program: string; past: string[]; wishes: string[]; sample?: boolean; time?: number; view?: string; dials?: Record<string, number>; /** Emptied by hand: offered again on the first screen, not reopened. */ away?: boolean; /** Came from a link, and its visitor has not asked the AI for anything yet. */ gift?: boolean }
 const ROOM_KEY = 'design-my-room'
 /** Pieces that have left the library. A room kept from before gets the nearest thing that is still here. */
 const GONE: Record<string, string> = { bed_gothic: 'bed_walnut' }

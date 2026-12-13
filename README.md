@@ -26,6 +26,8 @@ Built for the OpenUI "Burn The Chat" buildathon.
 - Make the room small, medium or large, or say a size: "make it 12 by 10 feet".
 - Or just say what to change: "paint the walls terracotta".
 
+**Start from your own room.** Add a photo and the app measures it: where things stand, where the window is, where you stood and how the light was. It builds that room, then shows it next to your photo with a slider between the two. Your photo is kept only in your browser.
+
 **Live a day in it.** Play the day and watch the sun cross the floor, the evening come in and the lamps switch on.
 
 **Keep it and share it.** Save pictures and a film of your room, or copy a link. Whoever opens the link gets your finished room in 3D and can play with it, without an account.
@@ -38,7 +40,7 @@ There is no chat window. The room itself **is** an OpenUI program.
 - **Every change is a change to the program.** Click, drag or type, and only the lines that changed are rewritten. Changes made by hand need no AI call.
 - **You can see it.** Open **Program** and click a line to select the thing it draws, or click a thing to find its line.
 - **It makes what it does not have.** When an object is not in the library, the AI describes it, then builds it in 3D with a second, smaller OpenUI language.
-- **Even the walls are a line.** The size of the room is the last argument of its Shell line. Change it and the walls move, the furniture is planned again, and whatever you placed by hand stays against its wall.
+- **Even the walls are a line.** The size of the room is part of its Shell line. Change it and the walls move, the furniture is planned again, and whatever you placed by hand stays against its wall.
 - **The controls are designed too.** The sliders and the moments on the day's timeline are lines in the program, chosen for the person.
 
 The components are in `src/library.tsx`, and the language for building objects is in `src/build.ts`.

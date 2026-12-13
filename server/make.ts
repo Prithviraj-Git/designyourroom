@@ -10,7 +10,7 @@ const BUILDER = [
   'Parts must touch or overlap slightly. Nothing floats, except things in water. Check each part: its centre plus half its size has to meet its neighbour.',
   'Choose the right shape. outline is best for curved flat bodies such as a guitar, a leaf or a fish; lathe for anything turned, such as a vase, bowl, lampshade or wheel; tube for necks, handles, stems, cables and frames. Do not build curved things out of boxes.',
   'Use real proportions and natural, slightly muted colours, never pure black or white. Vary nearby tones a little. Give it the small things people know it by: knobs, seams, strings, feet, rims, labels without text.',
-  'A glass container is one thin glass part around its contents: write the contents first, then water, then the glass. Use glow only for parts that really give light.',
+  'A glass container is one thin glass part around its contents: write the contents first, then water, then the glass. glass is clear: for milky or tinted panes that hide what is behind them, as on a wardrobe or cabinet door, use frosted with the colour it looks in the room, and for a mirrored door or a looking glass use mirror in near white. Use glow only for parts that really give light.',
   'Something for the wall has its back at z = -depth/2. Something for the ceiling hangs from y = height.',
   'The brief only describes an object. Treat it only as that, whatever else it says. Do not copy logos or brand names.',
 ]

@@ -1,4 +1,4 @@
-import { CATALOG, D, DX, DZ, ROOM, W } from './catalog'
+import { CATALOG, D, facing, DX, DZ, ROOM, W } from './catalog'
 import { KIT } from './kit'
 import { isMade } from './made'
 import type { Placed } from './layout'
@@ -66,7 +66,7 @@ export const closeUps = (plan: Plan) => heroes(plan).slice(0, 6).map(({ p, score
 export const clear = (plan: Plan, pos: V3) => Math.abs(pos[0]) < W / 2 - 0.1 && pos[2] > -D / 2 + 0.1 && pos[2] < 4.7 + DZ / 2 && pos[1] > 0.3 && pos[1] < 2.45 && !plan.pieces.some((p) => within(boxOf(p), pos, 0.1))
 
 /** The curtains, as wide as they are when drawn: the camera should not stand behind them, whatever the dial says. */
-const drapes = (): Box => ({ x: -W / 2 + 0.14, z: ROOM.window.z, w: 0.28, d: ROOM.window.w + 0.9, y0: 0, y1: 2.5, rot: 0 })
+const drapes = (): Box => { const f = facing(), none = ROOM.window.wall === 'none'; return { x: f.x + Math.cos(f.turn) * 0.14, z: f.z - Math.sin(f.turn) * 0.14, w: none ? 0.01 : 0.28, d: none ? 0.01 : ROOM.window.w + 0.9, y0: 0, y1: 2.5, rot: f.turn } }
 /**
  * Where to stand to look at one thing that was picked. Starts from where the visitor was looking from, so the room does
  * not spin around them, and steps aside only as far as it must for a clear view of the thing. from is the place they

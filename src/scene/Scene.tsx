@@ -4,12 +4,13 @@ import { Environment, Html, OrbitControls, useGLTF, useTexture } from '@react-th
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing'
 import * as THREE from 'three'
-import { ART, artSize, BEHIND, CATALOG, D, DX, DZ, END, glassOf, H, PLAIN_WINDOW, ROD, ROOM, shade, sizeRoom, SURFACES, W, WALLS, type Glass, type ShellSpec, type Surface, type TileSpec } from '../catalog'
+import { ART, artSize, BEHIND, CATALOG, D, DX, DZ, END, facing, glassOf, H, PLAIN_WINDOW, ROD, ROOM, shade, sizeRoom, SURFACES, W, WALLS, type Glass, type ShellSpec, type Surface, type TileSpec } from '../catalog'
 import { solve, type Placed, type PlacedPoster } from '../layout'
 import { getState, setState, useStore } from '../store'
 import { DAY, ramp, sunAt } from '../sun'
 import { grab } from './drag'
 import { live, shadow, stir } from './live'
+import { gain } from '../match'
 import { stock } from '../stock'
 import { standing, viewOf } from '../shots'
 import { hangs, isMade, start } from '../made'
@@ -25,6 +26,9 @@ import { curved, CutAround, Window } from './Window'
 import { paintable, type Picked } from '../pick'
 
 const win = ROOM.window, door = ROOM.door
+/** Everything inside is drawn as if the window were in the left wall, with the wall at x 0 and the middle of the window at z 0. */
+function Facing({ name, children }: { name?: string; children: React.ReactNode }) { const f = facing(); return <group name={name} position={[f.x, 0, f.z]} rotation={[0, f.turn, 0]}>{children}</group> }
+type WallName = 'left' | 'back' | 'right'
 const EMPTY: ShellSpec = { floor: 'oak', wall: 'chalk', accent: 'chalk', time: 8.5, view: 'mountains' }
 const damp = THREE.MathUtils.damp
 
@@ -87,16 +91,18 @@ function Shell({ shell, glow }: { shell: ShellSpec; glow: number }) {
   const clothMat = useRef(new THREE.MeshPhysicalMaterial({ color: '#ece6da', roughness: 0.95, side: THREE.DoubleSide, sheen: 0.4 })).current
   useFinish(accentMat, coat('back'), shade(shell.accent), 0.93); useFinish(wallMat, coat('walls'), shade(shell.wall), 0.93); useFinish(ceilMat, coat('ceiling'), '#f2efe9', 0.95); useFinish(clothMat, coat('curtains'), '#ece6da', 0.95)
   // The glass, and the square in the wall it needs. A curved window fills in the corners of its square itself.
-  const spec = shell.window ?? PLAIN_WINDOW, glass = glassOf(spec.style), win = { z: ROOM.window.z, w: glass.w, sill: glass.y - glass.h / 2, top: glass.y + glass.h / 2 }
-  const wz0 = win.z - win.w / 2, wz1 = win.z + win.w / 2, wh = win.top - win.sill
-  const left = (z0: number, z1: number, y0: number, y1: number) => <Sheet key={`${z0}${y0}`} w={z1 - z0} h={y1 - y0} u={D / 2 + 1.5 - z1} v={y0} material={wallMat} position={[-W / 2, (y0 + y1) / 2, (z0 + z1) / 2]} rotation={[0, Math.PI / 2, 0]} castShadow {...pickSurface('walls')} />
+  const spec = shell.window ?? PLAIN_WINDOW, glass = glassOf(spec.style), holed = ROOM.window.wall, w0 = ROOM.window.t - glass.w / 2, w1 = ROOM.window.t + glass.w / 2, sill = glass.y - glass.h / 2, top = glass.y + glass.h / 2
+  /** One piece of a wall, from t0 to t1 along it. Paper runs on across the pieces as if the wall were whole. */
+  const part = (on: WallName, t0: number, t1: number, y0: number, y1: number) => t1 - t0 < 0.005 ? null : <Sheet key={`${on}${t0}${y0}`} w={t1 - t0} h={y1 - y0} u={on === 'left' ? D / 2 + 1.5 - t1 : on === 'back' ? t0 + W / 2 : t0 + D / 2} v={y0} material={on === 'back' ? accentMat : wallMat} position={on === 'back' ? [(t0 + t1) / 2, (y0 + y1) / 2, -D / 2] : [on === 'left' ? -W / 2 : W / 2, (y0 + y1) / 2, (t0 + t1) / 2]} rotation={[0, on === 'left' ? Math.PI / 2 : on === 'back' ? 0 : -Math.PI / 2, 0]} castShadow {...pickSurface(on === 'back' ? 'back' : 'walls')} />
+  const standing = (on: WallName) => { const [a, b] = on === 'back' ? [-W / 2, W / 2] : [-D / 2, END]; return <group key={on}>{on === holed ? <>{part(on, a, w0, 0, H)}{part(on, w1, b, 0, H)}{part(on, w0, w1, 0, sill)}{part(on, w0, w1, top, H)}</> : part(on, a, b, 0, H)}</group> }
+  /** The cut edge of a wall, seen from above: whole, or around the window. t0 and t1 are its ends, n its middle across. */
+  const cut = (on: 'left' | 'back', t0: number, t1: number): [number, number, number, number][] => on === holed ? [[(t0 + t1) / 2, sill / 2, t1 - t0, sill], [(t0 + t1) / 2, (H + top) / 2, t1 - t0, H - top], [(t0 + w0) / 2, (sill + top) / 2, w0 - t0, top - sill], [(w1 + t1) / 2, (sill + top) / 2, t1 - w1, top - sill]] : [[(t0 + t1) / 2, H / 2, t1 - t0, H]]
   const trim = <meshStandardMaterial color="#f3f0e9" roughness={0.55} />
   return (
     <group>
       <group {...pickSurface('floor')}><Suspense fallback={null}>{coat('floor') ? <FinishedFloor finish={coat('floor')!} /> : shell.floor === 'tile' && shell.tile ? <TiledFloor spec={shell.tile} /> : <WoodFloor floor={shell.floor === 'tile' ? 'oak' : shell.floor} />}</Suspense></group>
       <Sheet w={W} h={D + 3 + BEHIND} material={ceilMat} position={[0, H, BEHIND / 2]} rotation={[Math.PI / 2, 0, 0]} castShadow {...pickSurface('ceiling')} />
-      <Sheet w={W} h={H} material={accentMat} position={[0, H / 2, -D / 2]} castShadow {...pickSurface('back')} />
-      <Sheet w={END + D / 2} h={H} material={wallMat} position={[W / 2, H / 2, (END - D / 2) / 2]} rotation={[0, -Math.PI / 2, 0]} castShadow {...pickSurface('walls')} />
+      {(['left', 'back', 'right'] as const).map(standing)}
       <Sheet w={W} h={H} material={wallMat} position={[0, H / 2, END]} rotation={[0, Math.PI, 0]} castShadow {...pickSurface('walls')} />
       {focus === 'back' && <group position={[0, H / 2, -D / 2 + 0.02]}><Ring w={W - 0.2} d={H - 0.2} wall strong edge /></group>}
       {focus === 'floor' && <Ring w={W - 0.2} d={D - 0.2} strong edge />}
@@ -104,22 +110,23 @@ function Shell({ shell, glow }: { shell: ShellSpec; glow: number }) {
       {focus === 'walls' && [-1, 1].map((s) => <group key={s} position={[s * (W / 2 - 0.02), H / 2, 0]} rotation={[0, (-s * Math.PI) / 2, 0]}><Ring w={D - 0.2} d={H - 0.2} wall strong edge /></group>)}
       {/* coloured light along the top of the back wall */}
       {shell.light && <group position={[0, H - 0.03, -D / 2 + 0.03]}><mesh><boxGeometry args={[W - 0.04, 0.02, 0.02]} /><meshBasicMaterial color={new THREE.Color(shell.light).multiplyScalar(0.4 + glow * 2.2)} toneMapped={false} /></mesh>{[-1.5 - DX / 3, 0, 1.5 + DX / 3].map((x) => <pointLight key={x} position={[x, -0.42, 0.5]} color={shell.light} intensity={glow * 2.2} distance={4} decay={1.5} />)}</group>}
-      {left(-D / 2, wz0, 0, H)}{left(wz1, END, 0, H)}{left(wz0, wz1, 0, win.sill)}{left(wz0, wz1, win.top, H)}
       {/* never seen: thick outer walls, so no sun leaks in through the corners */}
-      {([[0, H / 2, END + 0.12, W + 1, H + 0.6, 0.2], [0, H / 2, -D / 2 - 0.14, W + 0.6, H + 0.6, 0.2], [W / 2 + 0.14, H / 2, 0.75 + BEHIND / 2, 0.2, H + 0.6, D + 2.2 + BEHIND], [0, H + 0.14, 0.75 + BEHIND / 2, W + 0.36, 0.2, D + 2.2 + BEHIND]] as const).map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]} castShadow><boxGeometry args={[w, h, d]} /><meshBasicMaterial colorWrite={false} depthWrite={false} shadowSide={THREE.DoubleSide} /></mesh>)}
+      {([[0, H / 2, END + 0.12, W + 1, H + 0.6, 0.2], ...(holed === 'back' ? [] : [[0, H / 2, -D / 2 - 0.14, W + 0.6, H + 0.6, 0.2]]), ...(holed === 'right' ? [] : [[W / 2 + 0.14, H / 2, 0.75 + BEHIND / 2, 0.2, H + 0.6, D + 2.2 + BEHIND]]), ...(holed === 'left' ? [] : [[-W / 2 - 0.14, H / 2, 0.75 + BEHIND / 2, 0.2, H + 0.6, D + 2.2 + BEHIND]]), [0, H + 0.14, 0.75 + BEHIND / 2, W + 0.36, 0.2, D + 2.2 + BEHIND]]).map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]} castShadow><boxGeometry args={[w, h, d]} /><meshBasicMaterial colorWrite={false} depthWrite={false} shadowSide={THREE.DoubleSide} /></mesh>)}
       {/* skirting */}
       <mesh position={[0, 0.05, -D / 2 + 0.008]} receiveShadow><boxGeometry args={[W, 0.1, 0.016]} />{trim}</mesh>
       {[-1, 1].map((s) => <mesh key={s} name={s > 0 ? 'near' : undefined} position={[s * (W / 2 - 0.008), 0.05, (END - D / 2) / 2]} receiveShadow><boxGeometry args={[0.016, 0.1, END + D / 2]} />{trim}</mesh>)}
-      {shell.trim === 'classic' && <Classic wall={shade(shell.wall)} accent={shade(shell.accent)} back={!coat('back')} sides={!coat('walls')} />}
-      <group position={[-W / 2, glass.y, win.z]} rotation={[0, Math.PI / 2, 0]}>
-        <Window spec={spec} glass={glass} u={D / 2 + 1.5 - wz1} wall={wallMat} cloth={clothMat} />
-        {focus === 'view' && <group position={[0, 0, 0.16]}><Ring w={win.w} d={wh} wall strong edge /></group>}
-        {focus === 'curtains' && <group position={[0, spec.cover === 'blind' ? 0.04 : ROD - glass.y - 1.14, 0.16]}><Ring w={spec.cover === 'blind' ? win.w + 0.2 : win.w + 0.95} d={spec.cover === 'blind' ? wh + 0.2 : 2.28} wall strong edge /></group>}
-      </group>
+      {shell.trim === 'classic' && <Classic wall={shade(shell.wall)} accent={shade(shell.accent)} back={!coat('back') && holed !== 'back'} sides={!coat('walls') && holed !== 'right'} />}
+      {holed !== 'none' && <Facing name={holed === 'right' ? 'near' : undefined}><group position={[0, glass.y, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <Window spec={spec} glass={glass} u={holed === 'left' ? D / 2 + 1.5 - w1 : holed === 'back' ? w0 + W / 2 : w0 + D / 2} wall={holed === 'back' ? accentMat : wallMat} on={holed === 'back' ? 'back' : 'walls'} cloth={clothMat} />
+        {focus === 'view' && <group position={[0, 0, 0.16]}><Ring w={glass.w} d={glass.h} wall strong edge /></group>}
+        {focus === 'curtains' && <group position={[0, spec.cover === 'blind' ? 0.04 : ROD - glass.y - 1.14, 0.16]}><Ring w={spec.cover === 'blind' ? glass.w + 0.2 : glass.w + 0.95} d={spec.cover === 'blind' ? glass.h + 0.2 : 2.28} wall strong edge /></group>}
+      </group></Facing>}
       {/* only in the picture from above, where the room becomes a model: the cut edges of its walls and floor */}
       <group name="cutaway" visible={false}>
-        {([[-0.06, H / 2, -D / 2 - 0.067, W + 0.12, H, 0.12], [-W / 2 - 0.067, win.sill / 2, 0.075, 0.12, win.sill, D + 0.15], [-W / 2 - 0.067, (H + win.top) / 2, 0.075, 0.12, H - win.top, D + 0.15], [-W / 2 - 0.067, (win.sill + win.top) / 2, (wz0 - D / 2) / 2, 0.12, wh, wz0 + D / 2], [-W / 2 - 0.067, (win.sill + win.top) / 2, (wz1 + D / 2 + 0.15) / 2, 0.12, wh, D / 2 + 0.15 - wz1], [-0.06, -0.068, 0.015, W + 0.12, 0.12, D + 0.27]] as const).map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]}><boxGeometry args={[w, h, d]} /><meshStandardMaterial color="#efe7da" roughness={0.9} /></mesh>)}
-        {curved(spec.style) && <group position={[-W / 2, glass.y, win.z]} rotation={[0, Math.PI / 2, 0]}><CutAround style={spec.style} w={glass.w} h={glass.h}><meshStandardMaterial color="#efe7da" roughness={0.9} /></CutAround></group>}
+        {cut('back', -W / 2 - 0.12, W / 2).map(([t, y, l, h], i) => <mesh key={`b${i}`} position={[t, y, -D / 2 - 0.067]}><boxGeometry args={[l, h, 0.12]} /><meshStandardMaterial color="#efe7da" roughness={0.9} /></mesh>)}
+        {cut('left', -D / 2, D / 2 + 0.15).map(([t, y, l, h], i) => <mesh key={`l${i}`} position={[-W / 2 - 0.067, y, t]}><boxGeometry args={[0.12, h, l]} /><meshStandardMaterial color="#efe7da" roughness={0.9} /></mesh>)}
+        <mesh position={[-0.06, -0.068, 0.015]}><boxGeometry args={[W + 0.12, 0.12, D + 0.27]} /><meshStandardMaterial color="#efe7da" roughness={0.9} /></mesh>
+        {curved(spec.style) && (holed === 'left' || holed === 'back') && <Facing><group position={[0, glass.y, 0]} rotation={[0, Math.PI / 2, 0]}><CutAround style={spec.style} w={glass.w} h={glass.h}><meshStandardMaterial color="#efe7da" roughness={0.9} /></CutAround></group></Facing>}
       </group>
       {/* door */}
       <group name="near" position={[W / 2, 0, door.z]} rotation={[0, -Math.PI / 2, 0]}>
@@ -265,7 +272,8 @@ const airy = (s: ShellSpec) => { const of = (on: Surface, plain: string) => { co
 const MID = 1.7
 /** How the light from the sky is shared out: the part that throws shadows, and how much flat light is left around it. */
 const KEY = 21, SOFT = 0.4, FILL = 0.5
-function Lights({ daylight, warmth, light, glass }: { daylight: number; warmth: number; light: number; glass: Glass }) {
+function Lights({ daylight, warmth, light, glass, tone, at }: { daylight: number; warmth: number; light: number; glass: Glass; tone?: string; /** The hour the tone was measured at. */ at: number }) {
+  const [tr, tg, tb] = useMemo(() => gain(tone), [tone]), level = 0.21 * tr + 0.72 * tg + 0.07 * tb
   const sun = useRef<THREE.DirectionalLight>(null!), sky = useRef<THREE.RectAreaLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), bounce = useRef<THREE.SpotLight>(null!), key = useRef<THREE.SpotLight>(null!)
   const { scene, gl } = useThree(), c = useMemo(() => new THREE.Color(), []), w = useMemo(() => new THREE.Color('#ffb070'), [])
   useFrame((_, dt) => {
@@ -274,37 +282,43 @@ function Lights({ daylight, warmth, light, glass }: { daylight: number; warmth: 
     const was = live.hour, wasOpen = live.open
     live.hour = damp(live.hour, getState().time, 7, k); live.open = damp(live.open, daylight, 5, k)
     if (Math.abs(live.hour - was) > 2e-4 || Math.abs(live.open - wasOpen) > 1e-3) stir(0.15)
-    const { el, dir } = sunAt(live.hour); live.el = el
+    const sun_ = sunAt(live.hour), shut = win.wall === 'none', el = shut ? 18 : sun_.el, dir = sun_.dir, f = facing(), tc = Math.cos(f.turn), ts = Math.sin(f.turn); live.el = sun_.el
+    /** From the window's own directions, where x runs into the room, to the room's. */
+    const turn = (x: number, z: number): [number, number] => [x * tc + z * ts, z * tc - x * ts]
     const night = el < -5, d = night ? [-0.66, 0.55, 0.5] : dir
-    const power = night ? ramp(el, [[-14, 0.55], [-5, 0]]) : ramp(el, [[-0.5, 0], [4, 8], [14, 13], [40, 14]])
-    sun.current.position.set(d[0] * 8, Math.max(0.2, d[1] * 8), d[2] * 8 + MID); sun.current.intensity = power
+    const power = shut ? 0 : night ? ramp(el, [[-14, 0.55], [-5, 0]]) : ramp(el, [[-0.5, 0], [4, 8], [14, 13], [40, 14]])
+    const [sx, sz] = turn(d[0], d[2]); sun.current.position.set(sx * 8, Math.max(0.2, d[1] * 8), sz * 8 + MID); sun.current.intensity = power
     sun.current.color.copy(night ? MOON : c.copy(HOT).lerp(GOLD, ramp(el, [[1, 0], [9, 1]])).lerp(DAYSUN, ramp(el, [[9, 0], [34, 1]])))
     // Eyes get used to the dark. In a dark-walled room, or after sunset, the camera opens up and the lamps carry further.
     const adapt = ramp(light, [[0.15, 1], [0.7, 0]]) * ramp(el, [[-3, 1], [12, 0.45]]) + ramp(el, [[-6, 0.22], [4, 0]])
-    const amb = ramp(el, [[-14, 0.26], [-5, 0.32], [0, 0.45], [12, 0.74], [35, 0.95]]) * (1 + adapt * 0.5), through = 0.22 + 0.78 * live.open
-    sky.current.intensity = amb * 9 * through * SOFT; air(el, sky.current.color)
+    const amb = ramp(el, [[-14, 0.26], [-5, 0.32], [0, 0.45], [12, 0.74], [35, 0.95]]) * (1 + adapt * 0.5), through = shut ? 0.75 : 0.22 + 0.78 * live.open
+    sky.current.intensity = shut ? 0 : amb * 9 * through * SOFT; air(el, sky.current.color)
     // The sky through the window is also a light that throws shadows: soft ones, away from the window, on every side of the day.
-    key.current.intensity = amb * through * KEY; key.current.color.copy(sky.current.color)
+    key.current.intensity = shut ? 0 : amb * through * KEY; key.current.color.copy(sky.current.color)
     // Once the sun is low the lamps are what colours the room, so the light that fills it turns from sky blue to lamp gold.
     const dusk = ramp(el, [[-8, 0.6], [1, 0.5], [9, 0]])
     hemi.current.intensity = amb * through * 0.75 * FILL * (1 + dusk * 0.5); air(el, hemi.current.color).lerp(w, Math.min(1, warmth * 0.3 + dusk * (0.5 + warmth * 0.6)))
     // Where the sun lands it lights the rest of the room from below, so that glow follows the patch of light.
     const reach = Math.min(4.2, 1.57 / Math.max(0.12, d[1] / Math.hypot(d[0], d[2]))), h = Math.hypot(d[0], d[2])
-    bounce.current.position.set(THREE.MathUtils.clamp(-W / 2 - (d[0] / h) * reach, 0.5 - W / 2, W / 2 - 0.5), -0.25, THREE.MathUtils.clamp(win.z - (d[2] / h) * reach, 0.4 - D / 2, D / 2 - 0.6))
+    const [bx, bz] = turn(-(d[0] / h) * reach, -(d[2] / h) * reach); bounce.current.position.set(THREE.MathUtils.clamp(f.x + bx, 0.5 - W / 2, W / 2 - 0.5), -0.25, THREE.MathUtils.clamp(f.z + bz, 0.4 - D / 2, D / 2 - 0.6))
     bounce.current.intensity = power * live.open * Math.max(0, -d[0]) * 0.6; bounce.current.color.copy(sun.current.color).lerp(w, 0.25)
     live.lamps = ramp(el, [[-8, 1.3], [-1, 1], [10, 0.45], [30, 0.2]]) * (1 + (1 - live.open) * 1.2) * (1 + adapt * 0.7)
     scene.environmentIntensity = amb * through * 0.55 * FILL
-    gl.toneMappingExposure = ramp(el, [[-12, 1.6], [0, 1.4], [20, 1.34]]) * (1 + adapt * 0.55)
+    // A room built from a photograph has that photograph's light at its hour. As the day is moved on, the room's own light takes over.
+    const held = ramp(Math.abs(live.hour - at), [[0.4, 1], [2, 0]]), tint = (v: THREE.Color) => v.setRGB(v.r * (1 + (tr / level - 1) * held), v.g * (1 + (tg / level - 1) * held), v.b * (1 + (tb / level - 1) * held))
+    if (shut) hemi.current.color.lerp(w, 0.35) // lit from inside, by lamps that are out of sight
+    tint(sky.current.color); tint(key.current.color); tint(hemi.current.color)
+    gl.toneMappingExposure = ramp(el, [[-12, 1.6], [0, 1.4], [20, 1.34]]) * (1 + adapt * 0.55) * level ** held; live.dim = Math.min(1, level ** held)
   }, -1)
-  useEffect(() => { const b = bounce.current, t = sun.current.target, k = key.current.target; b.target.position.set(0.4, 3, -0.8); t.position.set(0, 0, MID); k.position.set(W / 2, 0.1, win.z + 0.5); scene.add(b.target, t, k); return () => { scene.remove(b.target, t, k) } }, [scene, W, D])
+  useEffect(() => { const b = bounce.current, t = sun.current.target, k = key.current.target; b.target.position.set(0.4, 3, -0.8); t.position.set(0, 0, MID); const f = facing(), c = Math.cos(f.turn), q = Math.sin(f.turn); k.position.set(f.x + f.span * c + 0.5 * q, 0.1, f.z + 0.5 * c - f.span * q); scene.add(b.target, t, k); return () => { scene.remove(b.target, t, k) } }, [scene, W, D, win.wall, win.t])
   // The sun's shadows reach every corner of the room, the part behind the viewer included.
   const far = 5.3 + Math.max(0, Math.hypot(W / 2, END - MID) - Math.hypot(2.4, 4.6))
   useEffect(() => { const c = sun.current.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.updateProjectionMatrix(); stir(0.5) }, [far])
   return (
     <>
       <directionalLight ref={sun} position={[-5, 4, 1]} intensity={0} castShadow shadow-mapSize={[2560, 2560]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={4} shadow-camera-left={-far} shadow-camera-right={far} shadow-camera-top={far} shadow-camera-bottom={-far} shadow-camera-near={0.5} shadow-camera-far={18} />
-      <rectAreaLight ref={sky} args={['#fff', 0, glass.w, glass.h]} position={[-W / 2 + 0.02, glass.y, win.z]} rotation={[0, -Math.PI / 2, 0]} />
-      <spotLight ref={key} position={[-W / 2 + 0.06, (win.top + win.sill) / 2 + 0.25, win.z]} intensity={0} decay={1.1} angle={1.36} penumbra={0.5} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.004} shadow-normalBias={0.05} shadow-radius={5} shadow-intensity={0.6} shadow-camera-near={0.35} shadow-camera-far={9 + Math.max(0, DX + DZ)} />
+      <Facing><rectAreaLight ref={sky} args={['#fff', 0, glass.w, glass.h]} position={[0.02, glass.y, 0]} rotation={[0, -Math.PI / 2, 0]} /></Facing>
+      <spotLight ref={key} position={[facing().x + Math.cos(facing().turn) * 0.06, (win.top + win.sill) / 2 + 0.25, facing().z - Math.sin(facing().turn) * 0.06]} intensity={0} decay={1.1} angle={1.36} penumbra={0.5} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.004} shadow-normalBias={0.05} shadow-radius={5} shadow-intensity={0.6} shadow-camera-near={0.35} shadow-camera-far={9 + Math.max(0, DX + DZ)} />
       <hemisphereLight ref={hemi} args={['#fff', '#b99a78', 0]} /><spotLight ref={bounce} position={[-0.5, 0.02, -0.4]} color="#ffd3a6" intensity={0} distance={7} decay={1.3} angle={1.45} penumbra={1} />
     </>
   )
@@ -351,7 +365,7 @@ function Camera() {
   const room = useStore((s) => s.design?.shell.size), measure = room?.join(), was = useRef(measure)
   useEffect(() => {
     if (was.current === measure) return
-    was.current = measure; sizeRoom(room); const s = standing(), to = { pos: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look) }
+    was.current = measure; sizeRoom(room, getState().design?.shell.window); const s = standing(), to = { pos: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look) }
     if (getState().picked) home.current = to; else { goal.current = to; setMoving(true) }
   }, [measure])
   useFrame((_, dt) => {
@@ -384,10 +398,10 @@ function Contents() {
   const design = useStore((s) => s.design), dials = useStore((s) => s.dials)
   const shell = design?.shell ?? EMPTY
   // Before anything is planned or drawn: from here on every measurement is of this room.
-  sizeRoom(shell.size)
+  sizeRoom(shell.size, shell.window)
   const d = (k: string, v: number) => (dials[k] ?? v) / 100
   const daylight = d('daylight', 100), warmth = d('warmth', 45), glow = shell.light ? d('glow', 70) : 0, breeze = d('breeze', 55), view = useStore((s) => s.view), lived = d('lived_in', 100)
-  const pins = Object.fromEntries(Object.entries(design?.refs ?? {}).filter(([, r]) => r.pin).map(([k, r]) => [k, r.pin])), sig = JSON.stringify([shell.size, design?.zones, design?.posters, pins, design?.zones.flatMap((z) => z.pieces.filter(isMade).map(hangs))])
+  const pins = Object.fromEntries(Object.entries(design?.refs ?? {}).filter(([, r]) => r.pin).map(([k, r]) => [k, r.pin])), sig = JSON.stringify([shell.size, shell.window?.wall, shell.window?.at, design?.zones, design?.posters, pins, design?.zones.flatMap((z) => z.pieces.filter(isMade).map(hangs))])
   const plan = useMemo(() => (design ? solve(design.zones, design.posters, pins) : { pieces: [], posters: [], dropped: [] }), [sig])
   const known = useRef({ id: 0, seen: new Map<string, number>(), next: 0 })
   // An empty room forgets when things arrived, so the next room's things are spaced afresh.
@@ -418,9 +432,9 @@ function Contents() {
   const decor = plan.pieces.filter((p) => p.decor), stood = useStore((s) => s.stood) // walls first, then what stands against them
   return (
     <>
-      <Lights daylight={daylight} warmth={warmth} light={airy(shell)} glass={glassOf((shell.window ?? PLAIN_WINDOW).style)} />
+      <Lights daylight={daylight} warmth={warmth} light={airy(shell)} glass={glassOf((shell.window ?? PLAIN_WINDOW).style)} tone={shell.tone} at={shell.time} />
       <Suspense fallback={null}><Shell shell={shell} glow={glow} /><Stands part="walls" /></Suspense>
-      <Suspense fallback={null}><Outside view={view} own={shell.finishes?.find((f) => f.on === 'view')} /></Suspense>
+      {win.wall !== 'none' && <Suspense fallback={null}><Outside view={view} own={shell.finishes?.find((f) => f.on === 'view')} /></Suspense>}
       {stood && plan.pieces.map((p) => <Suspense key={`${design!.id}-${p.key}`} fallback={null}><Item item={p} casts={shades.includes(p.key)} shows={refs[`${p.zone}:${p.id}`]?.shows} led={shell.light} color={refs[`${p.zone}:${p.id}`]?.color} delay={delay(p.key)} glow={glow} breeze={breeze} warmth={warmth} books={books[p.key]} lived={lived} strip={shell.trim !== 'classic'} hidden={p.decor && decor.indexOf(p) >= Math.ceil(decor.length * lived)} /></Suspense>)}
       {plan.posters.map((p) => <Hung key={`${design!.id}-${p.key}`} delay={delay(p.key)} art={p}><Framed id={p.key} title={p.title} size={artSize(p)}><Poster spec={p} /></Framed></Hung>)}
     </>

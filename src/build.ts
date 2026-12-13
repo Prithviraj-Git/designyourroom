@@ -6,7 +6,7 @@ import { z } from 'zod/v4'
  * this language is HOW it gets built: one statement per part, so the object puts itself together as the lines stream in.
  */
 export const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'ring', 'lathe', 'outline', 'polygon', 'tube'] as const
-export const FINISHES = ['wood', 'metal', 'glass', 'water', 'ceramic', 'plastic', 'fabric', 'leather', 'paper', 'leaf', 'stone', 'glow'] as const
+export const FINISHES = ['wood', 'metal', 'glass', 'frosted', 'mirror', 'water', 'ceramic', 'plastic', 'fabric', 'leather', 'paper', 'leaf', 'stone', 'glow'] as const
 export type PartSpec = { shape: (typeof SHAPES)[number]; finish: (typeof FINISHES)[number]; color: string; size: number[]; at: number[]; turn: number[]; points: number[][]; count: number; step: number[] }
 
 const nums = z.array(z.number())

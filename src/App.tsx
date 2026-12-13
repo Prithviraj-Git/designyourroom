@@ -6,9 +6,11 @@ import { library } from './library'
 import { getState, setState, useStore, hooks } from './store'
 import { isMade, start } from './made'
 import { lookAt } from './seen'
-import { photoIn, shrink } from './attach'
+import { eyeOf, fromEye, toneFrom, type Eye } from './match'
+import { Beside } from './Beside'
+import { lensOf, photoIn, shrink } from './attach'
 import { PickCard } from './PickCard'
-import { canTurn, describe, inner, keepToWalls, sizeIn, writeDrop, paintable, writeFinish, writeMove, writePiece, writePoster, writeShuffle, writeSize, writeTitle, writeWindow } from './pick'
+import { canTurn, describe, holdShell, inner, keepToWalls, sizeIn, writeDrop, paintable, writeFinish, writeFlush, writeMove, writePiece, writePoster, writeShuffle, writeSize, writeTitle, writeTone, writeWindow } from './pick'
 import { Sizes } from './Sizes'
 import { nudge, turned, type Spot } from './move'
 import { live } from './scene/live'
@@ -17,7 +19,7 @@ import { freshRoom } from './skins'
 import { shuffle } from './shuffle'
 import { Timeline } from './Timeline'
 import { changedLines, Code, linesOf } from './Code'
-import { keep, loadRooms, newId, saveRooms, unkeep, type Kept, type Saved } from './keep'
+import { keep, kept as fetchKept, loadRooms, newId, saveRooms, unkeep, type Kept, type Saved } from './keep'
 import { Rooms, setPicture } from './Rooms'
 import { Photo } from './Photo'
 import { refused, roomsLeft, sorry } from './sorry'
@@ -58,25 +60,39 @@ export default function App() {
   const said = useStore((s) => (s.reply !== s.heard ? s.reply : '')), picked = useStore((s) => s.picked), everPicked = useRef(seenTip()); if (picked && !everPicked.current) { everPicked.current = true; sawTip() }
   const abort = useRef<AbortController | null>(null), rec = useRef<Rec | null>(null), box = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null), sample = useRef(Math.floor(Math.random() * SAMPLES.length)), wishes = useRef<string[]>(START?.wishes ?? []), rid = useRef<string | null>(START?.id ?? null), kept = useRef<Kept[]>(SHELF.rooms), change = useRef<{ was: string[] | null; request: string } | null>(null)
   const prog = useRef(program); prog.current = program
+  /** The photo this room was built from, and where it was taken. It stays in this browser. */
+  const [origin, setOrigin] = useState<{ photo: string; eye: Eye } | null>(null), [side, setSide] = useState(false), eye = useRef<Eye | undefined>(START?.eye)
+  useEffect(() => { const id = START?.id, e = START?.eye; if (id && e) void fetchKept(`photo:${id}`).then((photo) => photo && rid.current === id && setOrigin({ photo, eye: e })) }, [])
   const started = !!program || busy || linked, noSpace = useStore((s) => s.noSpace), dark = useStore((s) => s.time < 6.7 || s.time > 17.7)
 
   /** Once a room made from a photo stands, it is photographed and held next to that photo, and the AI fixes what differs most. */
-  const compare = async (photo: string, ctl: AbortController) => {
+  const compare = async (photo: string, ctl: AbortController, from: Eye | null) => {
     const mine = () => abort.current === ctl, building = () => { const s = getState(); return Object.keys(s.made).some((k) => s.made[k].status === 'busy' && s.design?.zones.some((z) => z.pieces.includes(k))) }
     setMatching(true)
     try {
       // A half-built chair would look like a missing one, so the things being made get up to a minute.
-      await sleep(2500); for (let t = 0; t < 60 && mine() && building(); t++) await sleep(1000)
+      await sleep(2500)
+      // Measured here, with no AI: furniture goes flush to its wall, and the light is brought to that of the photo in small steps.
+      const own = () => (mine() && !getState().picked ? getState().design : null), put = (next: string | null) => { if (next && next !== prog.current) { prog.current = next; setProgram(next) } }
+      const light = async () => { if (from) for (let k = 0; k < 5; k++) { const now = own(), before = prog.current, r = now && await fromEye(from, photo, ctl.signal, 480), tone = r && await toneFrom(photo, r, now.shell.tone), d2 = own(); if (!tone || !d2 || prog.current !== before) break; put(writeTone(before, d2, tone)); await sleep(350) } }
+      if (from) {
+        const d = own(); if (d) { put(writeFlush(prog.current, d)); await sleep(900) }
+        await light()
+        if (mine()) setSide(true)
+      }
+      for (let t = 0; t < 60 && mine() && building(); t++) await sleep(1000)
       await sleep(1200); if (!mine() || !live.plan || !live.studio || getState().picked) return
-      const previous = prog.current, [b] = await live.studio.render([shotsFor(live.plan)[0]], { w: 1080, h: 720, samples: 6, type: 'image/jpeg' }, undefined, ctl.signal)
-      const render = await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(b) })
+      const previous = prog.current, { pos, look, fov } = shotsFor(live.plan)[0], render = await fromEye(from ?? { pos, look, fov }, photo, ctl.signal)
+      if (!render) return
       const r = await fetch('/api/design', { method: 'POST', signal: ctl.signal, body: JSON.stringify({ compare: true, image: photo, render, previous, size: sizeIn(previous), where: describe(live.plan, getState().design?.refs ?? {}) }) })
       if (!r.ok || !r.headers.get('content-type')?.startsWith('text/plain')) return
       const out = strip(await r.text())
       // If they changed something meanwhile, their change stands and this is dropped.
       if (!mine() || prog.current !== previous || !/=/.test(out)) return
-      const next = mergeStatements(previous, out); if (next === previous) return
-      lookAt(photo); change.current = null; setPast((p) => [...p.slice(-19), previous]); setProgram(next); mark(previous, next)
+      const d = getState().design, merged = mergeStatements(previous, out), next = from && d ? holdShell(previous, merged, d) : merged; if (next === previous) return
+      lookAt(photo); change.current = null; setPast((p) => [...p.slice(-19), previous]); prog.current = next; setProgram(next); mark(previous, next)
+      await sleep(2500); for (let t = 0; t < 30 && mine() && building(); t++) await sleep(1000)
+      await light()
     } catch { /* the room stays as it was */ } finally { if (mine()) setMatching(false) }
   }
 
@@ -84,7 +100,7 @@ export default function App() {
     abort.current?.abort(); const ctl = (abort.current = new AbortController()), mine = () => abort.current === ctl
     const previous = o.surprise ? '' : program, edit = !!previous, pick = edit ? getState().picked : null, photo = o.photo ?? null
     lookAt(photo); setShot(null); setSeeing(!!photo); setMatching(false)
-    if (!edit) { wishes.current = []; freshRoom(); setState({ design: null, dials: {}, focus: null, resume: null, gift: false }); setProgram(''); setPast([]); rid.current = null }
+    if (!edit) { wishes.current = []; freshRoom(); setState({ design: null, dials: {}, focus: null, resume: null, gift: false }); setProgram(''); setPast([]); rid.current = null; eye.current = undefined; setOrigin(null); setSide(false) }
     setWire(''); setChanged((c) => ({ names: [], n: c.n }))
     if (request) { wishes.current.push(request); want(guess(request)) }
     change.current = { was: edit ? getState().noSpace : null, request }
@@ -92,9 +108,9 @@ export default function App() {
     const nextId = (getState().design?.id ?? Date.now()) + (edit ? 0 : 1)
     const begin = () => { if (!edit) setState({ design: { id: nextId, title: '', shell: { floor: 'oak', wall: 'chalk', accent: 'chalk', time: 8.5, view: 'mountains' }, zones: [], posters: [], dials: [] } }) }
     let out = '', first = false
-    const timer = setTimeout(() => { if (!first) ctl.abort('slow') }, photo ? 80000 : 45000)
+    const timer = setTimeout(() => { if (!first) ctl.abort('slow') }, photo ? 120000 : 45000)
     try {
-      const r = await fetch('/api/design', { method: 'POST', signal: ctl.signal, body: JSON.stringify({ request, previous, size: edit ? sizeIn(previous) : undefined, surprise: o.surprise, where: edit && live.plan ? describe(live.plan, getState().design?.refs ?? {}) : undefined, focus: pick?.ref ? { ref: pick.ref, label: pick.label, on: pick.on } : undefined, image: photo ?? undefined }) })
+      const r = await fetch('/api/design', { method: 'POST', signal: ctl.signal, body: JSON.stringify({ request, previous, size: edit ? sizeIn(previous) : undefined, surprise: o.surprise, where: edit && live.plan ? describe(live.plan, getState().design?.refs ?? {}) : undefined, lens: lensOf(photo), focus: pick?.ref ? { ref: pick.ref, label: pick.label, on: pick.on } : undefined, image: photo ?? undefined }) })
       if (!r.ok || !r.body || !r.headers.get('content-type')?.startsWith('text/plain')) throw await refused(r)
       const rd = r.body.pipeThrough(new TextDecoderStream()).getReader()
       for (;;) {
@@ -106,7 +122,11 @@ export default function App() {
       if (!/=/.test(out)) throw new Error('empty')
       // An edit is a patch: only the changed lines come back, and they merge into the room by name.
       if (edit) { const now = mergeStatements(previous, strip(out)), d = getState().design, next = d && live.plan ? keepToWalls(previous, now, d, live.plan, sizeIn(now)) : now; setPast((p) => [...p.slice(-19), previous]); setProgram(next); mark(previous, next) }
-      if (photo && r.headers.get('x-photo-kind') === 'room') void compare(photo, ctl)
+      if (photo && r.headers.get('x-photo-kind') === 'room') {
+        const from = edit ? null : eyeOf(r.headers.get('x-photo-eye'))
+        if (from) { eye.current = from; setOrigin({ photo, eye: from }); void keep(`photo:${(rid.current ??= newId())}`, photo) }
+        void compare(photo, ctl, from)
+      }
     } catch (e) {
       if (!mine()) return
       const why = (e as Error)?.message, sayWhy = () => setNotice(sorry(e, { edit, photo: !!photo }))
@@ -147,11 +167,11 @@ export default function App() {
   const restart = (save = true) => {
     // The room that is left is not thrown away: it joins the others on the first screen.
     if (save && program && !busy) { picture(); put(false) } else { saveRooms({ rooms: kept.current, open: null }); setRooms(kept.current) }
-    rid.current = null; setShelf(false); setSizing(false); lookAt(null); setShot(null); setSeeing(false); setMatching(false); setPast([]); abort.current?.abort(); abort.current = null; setBusy(false); setProgram(''); setSource(null); setNotice(''); setText(''); setWire(''); setChanged({ names: [], n: 0 }); wishes.current = []; freshRoom(); setState({ design: null, dials: {}, focus: null, code: false, resume: null, gift: false })
+    rid.current = null; eye.current = undefined; setOrigin(null); setSide(false); setShelf(false); setSizing(false); lookAt(null); setShot(null); setSeeing(false); setMatching(false); setPast([]); abort.current?.abort(); abort.current = null; setBusy(false); setProgram(''); setSource(null); setNotice(''); setText(''); setWire(''); setChanged({ names: [], n: 0 }); wishes.current = []; freshRoom(); setState({ design: null, dials: {}, focus: null, code: false, resume: null, gift: false })
   }
   // While a launch film is made the room shows other programs: itself being written, then changed. None of that is kept.
   const [staged, setStaged] = useState<{ program: string; live: boolean } | null>(null), filming = useRef(false), shown = staged ? staged.program : program
-  const snapshot = (): Saved => { const st = { ...getState(), ...(getState().resume ?? {}) }; return { program, past: past.slice(-6), wishes: wishes.current, sample: source === 'sample', time: st.time, view: st.view, dials: st.dials, gift: st.gift || undefined } }
+  const snapshot = (): Saved => { const st = { ...getState(), ...(getState().resume ?? {}) }; return { eye: eye.current, program, past: past.slice(-6), wishes: wishes.current, sample: source === 'sample', time: st.time, view: st.view, dials: st.dials, gift: st.gift || undefined } }
   /** Writes the open room onto the shelf, newest first. A room gets its id the first time it is kept. */
   const put = (open = true) => { if (filming.current) return; const id = (rid.current ??= newId()), was = kept.current.find((r) => r.id === id), s = snapshot(), same = was && was.program === s.program; kept.current = [{ ...s, id, title: /^root\s*=\s*Room\("((?:[^"\\]|\\.)*)"/m.exec(program)?.[1] ?? '', at: same ? was.at : Date.now() }, ...kept.current.filter((r) => r.id !== id)].sort((a, b) => b.at - a.at).slice(0, 30); saveRooms({ rooms: kept.current, open: open ? id : null }); setRooms(kept.current) }
   /** A small picture of the open room for its card, from the same angle every time. */
@@ -166,8 +186,8 @@ export default function App() {
     setText(''); setShot(null); want(need(s), true); setVeil({ title: g.title, files: need(s) })
     resume(had ?? { program: g.program, past: [], wishes: [next.said], time: g.time, view: g.view, dials: g.dials, gift: true }, `Designed for: “${next.said}” Click anything to change it.`)
   }
-  const remove = (r: Kept) => { kept.current = kept.current.filter((x) => x.id !== r.id); void unkeep(`thumb:${r.id}`); if (r.id === rid.current) restart(false); else { saveRooms({ rooms: kept.current, open: rid.current }); setRooms(kept.current) } }
-  const resume = (s: Saved & { id?: string }, from?: string) => { rid.current = s.id ?? null; lookAt(null); freshRoom(); setState({ design: null, dials: {}, focus: null, gift: !!s.gift, resume: { time: s.time, view: s.view as never, dials: s.dials } }); wishes.current = s.wishes; setPast(s.past); setSource(s.sample ? 'sample' : 'ai'); setNotice(from ?? ''); setProgram(s.program) }
+  const remove = (r: Kept) => { kept.current = kept.current.filter((x) => x.id !== r.id); void unkeep(`thumb:${r.id}`); void unkeep(`photo:${r.id}`); if (r.id === rid.current) restart(false); else { saveRooms({ rooms: kept.current, open: rid.current }); setRooms(kept.current) } }
+  const resume = (s: Saved & { id?: string }, from?: string) => { rid.current = s.id ?? null; eye.current = s.eye; setOrigin(null); setSide(false); if (s.id && s.eye) { const id = s.id, e = s.eye; void fetchKept(`photo:${id}`).then((photo) => photo && rid.current === id && setOrigin({ photo, eye: e })) } lookAt(null); freshRoom(); setState({ design: null, dials: {}, focus: null, gift: !!s.gift, resume: { time: s.time, view: s.view as never, dials: s.dials } }); wishes.current = s.wishes; setPast(s.past); setSource(s.sample ? 'sample' : 'ai'); setNotice(from ?? ''); setProgram(s.program) }
   // Keep the room whenever it settles, and once more when the page is left, so the hour and the sliders come back too.
   const keepNow = useRef(() => {}); keepNow.current = () => { if (program && !busy) put() }
   const snapNow = useRef(() => {}); snapNow.current = () => { if (program && !busy) picture() }
@@ -265,6 +285,7 @@ export default function App() {
         <div className="again">
           {past.length > 0 && <button onClick={undo} aria-label="Undo the last change" data-tip="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3" /></svg></button>}
           <button onClick={rearrange} aria-label="Shuffle the arrangement" data-tip="Shuffle the furniture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h3.2c1.6 0 2.7.8 3.6 2.1l3.4 5.3c.9 1.4 2 2.1 3.6 2.1h3M3.5 16.500h3.200c1.200 0 2.100-.5 2.800-1.300M13.200 8.500c.9-1 1.900-1.500 3.300-1.500h3.800M17.800 4.300 20.500 7l-2.700 2.700M17.800 13.800l2.700 2.700-2.700 2.700" /></svg></button>
+          {origin && <button onClick={() => { setState({ focus: null }); setSide(true) }} aria-label="Hold the room next to your photo" data-tip="Compare with your photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.500" width="17" height="13" rx="2" /><path d="M12 3.500v17M15 9.500h2.500M15 12.500h2.500" /></svg></button>}
           <button onClick={() => { setShelf(false); setSizing(!sizing) }} aria-pressed={sizing} aria-label="Room size: make the room smaller or larger" data-tip="Room size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5v-5h5M19.5 14.5v5h-5M4.5 4.5l6 6M19.5 19.5l-6-6" /></svg></button>
           <button onClick={() => { const mine = live.studio?.pose() ?? null; setState({ focus: null }); setPhoto({ mine }) }} aria-label="Save pictures of the room, or copy a link to it" data-tip="Save or share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h3.200l1.500-2.500h6.600l1.500 2.500H20v10.500H4z" /><circle cx="12" cy="13.500" r="3.300" /></svg></button>
           <button onClick={() => setState({ code: !code })} aria-pressed={code} aria-label="Show the room as its OpenUI program" data-tip="See the OpenUI program"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 7 3.500 12l5 5M15.500 7l5 5-5 5" /></svg></button>
@@ -279,13 +300,14 @@ export default function App() {
         onPaint={(c) => picked.on ? c && paint(picked.on, c) : patch(writePiece(program, picked, picked.item!, picked.why, c), `Make the ${picked.label} ${c ?? 'its original colour'}`)}
         onTurn={turn}
         onFormat={(format) => { const a = live.plan?.posters.find((x) => x.key === picked.key); if (a) patch(writePoster(program, picked, { ...a, format }), '') }}
-        onAsk={(t) => void run(t)} onFloor={(floor) => cover('floor', null, { floor }, `Make it a ${floor} floor`)} onFinish={(f) => cover(f.on, f)} onWindow={(w) => { const d = getState().design; patch(d ? writeWindow(program, d, w) : null, `Change the window to ${WINDOW_NAMES[w.style]}, ${w.cover}`) }}
+        onAsk={(t) => void run(t)} onFloor={(floor) => cover('floor', null, { floor }, `Make it a ${floor} floor`)} onFinish={(f) => cover(f.on, f)} onWindow={(w) => { const d = getState().design; patch(d ? writeWindow(program, d, { ...w, wall: d.shell.window?.wall, at: d.shell.window?.at }) : null, `Change the window to ${WINDOW_NAMES[w.style]}, ${w.cover}`) }}
         onRedo={drawn(picked.finish) ? () => { const f = picked.finish!; void import('./skins').then((m) => m.startSkin(f, true)) } : picked.item && isMade(picked.item) ? () => void start(picked.item!, true) : undefined}
         onDrop={drop} onClose={() => setState({ focus: null })} onLine={() => setState({ code: true })} />}
       {shelf && started && !busy && <aside className="shelf" aria-label="My rooms"><Rooms rooms={rooms} current={rid.current} onOpen={open} onDelete={remove} /></aside>}
       {sizing && started && !busy && <Sizes onSize={resize} />}
       {code && started && <Code program={program} busy={busy} changed={changed.names} onClose={() => setState({ code: false })} />}
       {photo && program && <Photo {...about(program)} program={program} mine={photo.mine} onClose={() => setPhoto(null)} />}
+      {side && origin && program && !busy && <Beside photo={origin.photo} eye={origin.eye} program={program} busy={matching} onClose={() => setSide(false)} />}
       <div className="ask">
         {!started && <><p className="pitch">Your personality, in one room</p><h1>What’s your dream room like?</h1></>}
         <p className="status" role="status">{status && <span key={working ? status.replace(/, \d+ part.*/, '') : status} className={working && !notice ? 'on' : ''}>{status}</span>}</p>

@@ -4,6 +4,8 @@ import type { Plan, Spot } from '../move'
 /** The moment being shown. Read every frame by the lights, lamps, fan and view, so moving through the day never re-renders React. */
 export const live = {
   hour: 16.2, el: 25, lamps: 0.3, open: 1,
+  /** How much darker than usual the room is exposed, after a dim photograph. Outside it is as bright as ever, so that is made up for there. */
+  dim: 1,
   /** Only while a launch film is being made: the film's own clock, in seconds. Things that arrive are spaced by it, not by the clock on the wall. */
   clock: null as number | null,
   /** Seconds between one thing arriving and the next. The film's run of other people's rooms is quicker. */
