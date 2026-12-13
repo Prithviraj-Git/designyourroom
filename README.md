@@ -74,10 +74,6 @@ The free models allow about 100 calls a day, and a room takes 5 to 10.
 
 **Have neither?** The app still runs, with labelled sample rooms.
 
-## Put it online
-
-Import the repository in [Vercel](https://vercel.com/new), add `THESYS_API_KEY` as an environment variable, and deploy. The key stays on the server. Each visitor can design two rooms, and there is a limit for the whole day. Both can be changed, see `.env.example`.
-
 ## Credits
 
 Sources and licences for the models, textures and photos are in [CREDITS.md](CREDITS.md).
