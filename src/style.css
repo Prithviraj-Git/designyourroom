@@ -237,3 +237,10 @@ input[type=range] { appearance: none }
 .match figcaption { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-between; pointer-events: none } .match figcaption span { background: var(--ink); color: var(--paper); border-radius: var(--r1); padding: 5px 11px; font-size: 13.5px; transition: opacity .2s }
 .match input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize } .match figure:has(input:focus-visible) { outline: 3px solid #fffdf9; outline-offset: 2px }
 .match .done { height: 46px; margin-top: 16px; padding: 0 22px; border-radius: var(--r1); background: var(--paper); color: var(--ink); font-weight: 620 } .match .done:hover { background: #fffdf9 }
+.reimagine { width: 336px } .reimagine h3 { font-size: 13.5px; font-weight: 620; margin: 0 2px 8px } .reimagine h3:not(:first-child) { margin-top: 16px }
+.reimagine div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px } .reimagine button { font-size: 13.5px; font-weight: 560; border-radius: var(--r1); background: var(--well); color: var(--ink) } .reimagine button:hover { background: var(--ink); color: var(--paper) }
+.reimagine div button { display: grid; gap: 7px; padding: 7px 7px 9px; line-height: 1.2; align-content: start; text-align: left } .reimagine i { display: flex; height: 34px; border-radius: calc(var(--r1) - 3px); overflow: hidden } .reimagine i b { flex: 1 } .reimagine i b:first-child { flex: 2 }
+.reimagine .wide { width: 100%; min-height: 40px } .reimagine .back { margin-top: 12px; background: none; box-shadow: inset 0 0 0 1px var(--line) } .reimagine .back:hover { background: var(--well); color: var(--ink) }
+.again .named { display: flex; align-items: center; gap: 6px; width: auto; padding: 0 11px 0 8px; font-size: 13.5px; font-weight: 600; white-space: nowrap }
+.match .done + .done { margin-left: 8px } .match .done.more { background: var(--live); color: #fff } .match .done.more:hover { background: #9a3a22 }
+@media (max-width: 760px) { .again .toss { display: none } .again .named span { display: none } .again .named { padding: 0; display: grid; width: 40px } }

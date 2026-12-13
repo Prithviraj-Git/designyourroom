@@ -77,11 +77,24 @@ export function writeMove(program: string, plan: Plan, refs: Record<string, Ref>
   }
   return mergeStatements(program, lines.join('\n'))
 }
+/** A whole new layout, written as exact places. What stands on something needs no line: it goes along. */
+export function writeLayout(program: string, d: Design, plan: Plan): string | null {
+  const refs = d.refs ?? {}, r = (n: number) => Math.round(n * 100) / 100, lines: string[] = []
+  for (const name of new Set(plan.pieces.map((p) => `${p.zone}:${p.id}`))) {
+    const ref = refs[name], same = plan.pieces.filter((p) => `${p.zone}:${p.id}` === name).sort((a, b) => a.key.localeCompare(b.key)), id = same[0].id, kind = kindOf(id); if (kind === 'ceiling' || (kind === 'top' && !ref?.pin && same[0].y >= 0.03)) continue
+    if (!has(program, ref?.ref)) return null
+    lines.push(pieceLine(ref.ref!, id, { ...ref, pin: atOf(same, id) }))
+  }
+  for (const p of plan.posters) { const ref = refs[p.key.replace('-', ':')]?.ref; if (has(program, ref)) lines.push(posterLine(ref, p, [r(p.x), r(p.y), r(p.z)])) }
+  return lines.length ? mergeStatements(program, lines.join('\n')) : null
+}
 /** Gives each area its new place. Spots set by hand are let go, because the whole room is being rearranged. */
 export function writeShuffle(program: string, d: Design, places: { kind: string; place: Place }[]): string | null {
   const refs = d.refs ?? {}, lines: string[] = [], text = new RegExp(`"(?:${PLACES.join('|')})"\\s*,\\s*"(?:[^"\\\\]|\\\\.)*"`)
   for (const { kind, place } of places) { const ref = refs[`zone:${kind}`]?.ref, old = ref && line(program, ref); if (!old || !text.test(old)) return null; lines.push(old.trim().replace(text, () => `${q(place)}, ${q(noteFor(place))}`)) }
-  for (const z of d.zones) for (const id of z.pieces) { const r = refs[`${z.kind}:${id}`]; if (r?.pin && has(program, r.ref)) lines.push(pieceLine(r.ref, id, { ...r, pin: undefined })) }
+  // A nightstand that had a place of its own was the only one. It gets its new place in writing, or the bed would be given a pair.
+  const only = (id: string, pin?: number[]) => CATALOG[id]?.role === 'side' && !!pin && pin.length < 8, plan = Object.entries(refs).some(([k, r]) => only(k.slice(k.indexOf(':') + 1), r.pin)) ? solve(d.zones.map((z) => ({ ...z, place: places.find((p) => p.kind === z.kind)?.place ?? z.place })), d.posters.map((p) => ({ ...p, at: undefined }))) : null
+  for (const z of d.zones) for (const id of z.pieces) { const r = refs[`${z.kind}:${id}`]; if (!r?.pin || !has(program, r.ref)) continue; const now = only(id, r.pin) && plan?.pieces.find((p) => p.key === `${id}-${z.kind}-1`); lines.push(pieceLine(r.ref, id, { ...r, pin: now ? atOf([now], id) : undefined })) }
   d.posters.forEach((p, i) => { const ref = refs[`poster:${i}`]?.ref; if (p.at && has(program, ref)) lines.push(posterLine(ref, p)) })
   return mergeStatements(program, lines.join('\n'))
 }
@@ -103,12 +116,41 @@ export function writeWindow(program: string, d: Design, w: WindowSpec): string |
 /** The light of a photograph, laid over the room's own. */
 export const writeTone = (program: string, d: Design, tone: string | null): string | null => { const next = shellLine(program, d, { tone }); return next && mergeStatements(program, next) }
 /** The arguments of a Shell line as text. A name that stands for another line keeps no quotes. */
-const argsOf = (l?: string): string[] | null => { const m = /=\s*Shell\((.*)\)\s*$/.exec(l ?? ''); return m && (m[1].match(/"(?:[^"\\]|\\.)*"|\[[^\]]*\]|[^,\s[\]"]+/g) ?? null) }
+const ARG = /"(?:[^"\\]|\\.)*"|\[[^\]]*\]|[^,\s[\]"]+/g
+const argsOf = (l?: string): string[] | null => { const m = /=\s*Shell\((.*)\)\s*$/.exec(l ?? ''); return m && (m[1].match(ARG) ?? null) }
+/** An answer may spread one statement over several rows. Here every statement is one row, so it can be read by its name. */
+const inRows = (program: string) => program.split('\n').reduce<string[]>((rows, l) => { if (!rows.length || /^\s*\w+\s*=/.test(l)) rows.push(l.trimEnd()); else if (l.trim() && !/^\s*(\/\/|#|```)/.test(l)) rows[rows.length - 1] += ' ' + l.trim(); return rows }, []).join('\n')
+const shellName = (program: string) => /^\s*(\w+)\s*=\s*Shell\(/m.exec(program)?.[1]
 /** A correction may repaint the room, but its hour, size, window and light were measured, so those stay as they were. */
-export function holdShell(was: string, now: string, d: Design): string {
-  const shell = d.refs?.shell?.ref, a = has(was, shell) ? argsOf(line(was, shell)) : null, b = has(now, shell) ? argsOf(line(now, shell)) : null, pane = d.refs?.window?.ref; if (!a || !b) return now
+export function holdShell(was: string, answer: string, d: Design): string {
+  const now = inRows(answer), shell = shellName(was), a = shell ? argsOf(line(was, shell)) : null, b = has(now, shell) ? argsOf(line(now, shell)) : null, pane = d.refs?.window?.ref ?? a?.[10]; if (!a || !shell) return answer
+  // What cannot be read is not trusted with the size of the room.
+  if (!b) return mergeStatements(now, [line(was, shell)!, ...[...(a[6]?.match(/\w+/g) ?? []), pane ?? 'null'].flatMap((r) => (has(was, r) && r !== 'null' ? [line(was, r)!] : []))].join('\n'))
   const next = Array.from({ length: 12 }, (_, i) => ([3, 9, 10, 11].includes(i) ? a[i] : b[i]) ?? 'null'); while (next.at(-1) === 'null') next.pop()
   return mergeStatements(now, [`${shell} = Shell(${next.join(', ')})`, ...(has(was, pane) ? [line(was, pane)!] : [])].join('\n'))
+}
+/** A new style changes what things look like, never where they are: every place, the size of the room and its window are written back as they were. */
+export function holdPlaces(was: string, answer: string, d: Design, plan: Plan): string {
+  const now = inRows(answer)
+  const refs = d.refs ?? {}, set = new Map<string, string>(), lines: string[] = [], shell = refs.shell?.ref, pane = refs.window?.ref
+  for (const name of new Set(plan.pieces.map((p) => `${p.zone}:${p.id}`))) { const ref = refs[name], same = plan.pieces.filter((p) => `${p.zone}:${p.id}` === name).sort((a, b) => a.key.localeCompare(b.key)), kind = kindOf(same[0].id); if (has(was, ref?.ref) && kind !== 'ceiling' && (kind !== 'top' || ref.pin)) set.set(ref.ref!, q(atOf(same, same[0].id))) }
+  for (const p of plan.posters) { const ref = refs[p.key.replace('-', ':')]?.ref; if (has(was, ref)) set.set(ref, q([p.x, p.y, p.z].map((n) => Math.round(n * 100) / 100))) }
+  const write = (ref: string, change: (a: string[], type: string) => void) => {
+    const l = line(now, ref), m = /^\s*\w+\s*=\s*(\w+)\((.*)\)\s*$/.exec(l ?? ''), a = m && m[2].match(ARG); if (!m || !a) return
+    change(a, m[1]); const full = Array.from(a, (v) => v ?? 'null'); while (full.at(-1) === 'null') full.pop(); lines.push(`${ref} = ${m[1]}(${full.join(', ')})`)
+  }
+  // What was given a new look is no longer a copy of something in the photograph, so it is not made after the photograph either.
+  const brief: Record<string, number> = { Made: 3, Small: 2, Poster: 5, Finish: 4 }, seen: Record<string, number> = { Made: 6, Small: 5, Poster: 7, Finish: 7 }
+  const argsAt = (l?: string) => /^\s*\w+\s*=\s*\w+\((.*)\)\s*$/.exec(l ?? '')?.[1].match(ARG)
+  for (const m of now.matchAll(/^\s*(\w+)\s*=\s*(?:Piece|Made|Small|Poster|Finish)\(/gm)) write(m[1], (a, type) => {
+    const at = set.get(m[1]), i = { Piece: 3, Made: 5, Small: 4, Poster: 6 }[type]; if (at && i !== undefined) a[i] = at
+    if (type in seen && a[seen[type]] && argsAt(line(was, m[1]))?.[brief[type]] !== a[brief[type]]) a[seen[type]] = 'null'
+  })
+  const old = shell && argsOf(line(was, shell)), held = pane && line(was, pane) ? /^\s*\w+\s*=\s*Window\((.*)\)\s*$/.exec(line(was, pane)!)?.[1].match(ARG) : null
+  // The light of the photograph belonged to the old room. The new one has the light of its own hour.
+  if (old && shell) write(shell, (a) => { a[9] = old[9] ?? 'null'; a[10] = held ? pane! : 'null'; a[11] = 'null' })
+  if (held && pane) write(pane, (a) => { a[0] = held[0]; a[3] = held[3] ?? 'null'; a[4] = held[4] ?? 'null' })
+  return lines.length ? mergeStatements(now, lines.join('\n')) : now
 }
 /** After a photograph: everything that came with a place near a wall stands flush against it. */
 export function writeFlush(program: string, d: Design): string {

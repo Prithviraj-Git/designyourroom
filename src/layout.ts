@@ -122,7 +122,7 @@ export function solve(zones: ZoneSpec[], posters: PosterSpec[], pins: Pins = {})
   const single = (p: Placed) => CATALOG[p.id].role === 'side' && !p.key.endsWith('-1') && spotsOf(pins[`${p.zone}:${p.id}`], p.id).length === 1
   const spare = plan.pieces.filter(single); plan.pieces = plan.pieces.filter((p) => !single(p) && !spare.some((s) => kindOf(p.id) === 'top' && p.y > 0.1 && p.zone === s.zone && support(p, [s]) === s.key))
   // What the planner found no room for, but a person did, goes back first.
-  const back = plan.lost.flatMap(({ id, zone }) => { const s = kindOf(id) === 'top' ? spotsOf(pins[`${zone}:${id}`], id)[0] : undefined; return s && s.y >= 0.03 ? [{ key: `${id}-${zone}-1`, id, ...s, rot: Number.isNaN(s.rot) ? 0 : s.rot, order: plan.pieces.length, decor: false, zone }] : [] }), held = new Set(back.map((p) => p.key))
+  const back = plan.lost.flatMap(({ id, zone }) => { const s = ['top', 'wall'].includes(kindOf(id)) ? spotsOf(pins[`${zone}:${id}`], id)[0] : undefined; return s && s.y >= 0.03 ? [{ key: `${id}-${zone}-1`, id, ...s, rot: Number.isNaN(s.rot) ? 0 : s.rot, order: plan.pieces.length, decor: false, zone }] : [] }), held = new Set(back.map((p) => p.key))
   const pieces = settle([...plan.pieces, ...back], pins), dropped = [...plan.dropped]
   for (const p of back) if (pieces.some((o) => o.key === p.key)) dropped.splice(dropped.indexOf(CATALOG[p.id].label), 1)
   for (const p of plan.pieces) if (!pieces.some((o) => o.key === p.key)) dropped.push(CATALOG[p.id].label)
@@ -345,7 +345,7 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       if (walls.some((r) => r.wall === wall && t - w / 2 < r.t1 + 0.05 && t + w / 2 > r.t0 - 0.05 && y - h / 2 < r.y1 + 0.16 && y + h / 2 + above > r.y0 - 0.04)) continue
       best = { wall, t, y, cost }
     }
-    if (!best) { dropped.push(CATALOG[id].label); continue }
+    if (!best) { dropped.push(CATALOG[id].label); lost.push({ id, zone: zone.kind }); continue }
     const [x, z] = toWorld(best.wall, best.t, 0, d / 2 + 0.004); walls.push({ wall: best.wall, t0: best.t - w / 2, t1: best.t + w / 2, y0: best.y - h / 2, y1: best.y + h / 2 + above })
     out.push({ key: keyOf(id, zone.kind), id, x, y: best.y - h / 2, z, rot: ROT[best.wall], order: order++, decor: false, zone: zone.kind })
   }

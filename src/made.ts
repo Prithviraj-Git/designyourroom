@@ -20,8 +20,8 @@ export const hangs = (id: string): number | undefined => { const s = SPECS.get(i
 
 /** Gives the thing an id and a place in the catalogue. The same description always gives the same id. */
 export function register(s: Partial<MadeSpec>): string | null {
-  // Something a photo shows on a desk is sometimes called one. Nothing this narrow is a desk.
-  if (s.seen && s.stands === 'desk' && Number(s.size?.[0]) < 0.65) s = { ...s, stands: 'tabletop' }
+  // Something a photo shows on a desk is sometimes called one. Nothing this narrow or this thin is a desk.
+  if (s.seen && s.stands === 'desk' && (Number(s.size?.[0]) < 0.65 || Number(s.size?.[2]) < 0.3)) s = { ...s, stands: 'tabletop' }
   if (!s.name || !s.brief || !STANDS.includes(s.stands as Stand) || !Array.isArray(s.size) || s.size.length < 3) return null
   const max = MAX[s.stands as Stand], size = max.map((m, i) => Math.min(m, Math.max(i === 1 && s.stands === 'rug' ? 0.012 : 0.04, Number(s.size![i]) || m / 2))) as [number, number, number]
   let h = 5381; for (const c of JSON.stringify([s.name, s.stands, size, s.brief])) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0

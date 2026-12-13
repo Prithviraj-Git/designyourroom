@@ -60,7 +60,7 @@ export function hits(a: Box, b: Box, tolerance = 0.03) {
 }
 const doorway = (): Box => ({ x: W / 2 - 0.425, z: ROOM.door.z, w: 0.85, d: 1, rot: 0 })
 export const reach = (id: string, rot: number) => { const k = id.startsWith('plant') ? 0.8 : 1, [w, , d] = size(id).map((v) => v * k), c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); return [(w * c + d * s) / 2, (w * s + d * c) / 2] }
-const inside = (id: string, s: Spot): Spot => { const [a, b] = reach(id, s.rot); return { ...s, x: clamp(s.x, -W / 2 + a, W / 2 - a), z: clamp(s.z, -D / 2 + b, D / 2 - b) } }
+export const inside = (id: string, s: Spot): Spot => { const [a, b] = reach(id, s.rot); return { ...s, x: clamp(s.x, -W / 2 + a, W / 2 - a), z: clamp(s.z, -D / 2 + b, D / 2 - b) } }
 /** A chair belongs under its desk and a bench under its piano. */
 export const pair = (a: string, b: string) => ['desk,deskchair', 'deskchair,desk', 'piano,bench', 'bench,piano'].includes(`${role(a)},${role(b)}`)
 
@@ -82,10 +82,12 @@ export function nearestFree(id: string, s: Spot, others: Thing[], max: number, s
 
 // ---- surfaces ----------------------------------------------------------------
 type Surface = { board?: boolean; key: string; y: number; x: number; z: number; rot: number; hw: number; hd: number }
+/** A made chest of drawers or a table has a top to put things on. Taller ones carry a mirror or doors, so there it is not known where. */
+const flatTopped = (id: string) => id.startsWith('made_') && role(id) === 'floor' && size(id)[1] < 1.15 && /\b(dresser|chest|drawers?|sideboard|cabinet|cupboard|credenza|console|table|vanity|counter|trunk)\b/i.test(CATALOG[id].label)
 export const surfaces = (pieces: Thing[]): Surface[] => pieces.flatMap((p) => {
   const r = role(p.id), [w, , d] = size(p.id)
   if (BOARDS[p.id]) return (BOARDS[p.id] ?? []).map(([y, bx, hw, bz]) => ({ board: true, key: p.key, y: p.y + y, x: p.x + Math.cos(p.rot) * bx + Math.sin(p.rot) * bz, z: p.z - Math.sin(p.rot) * bx + Math.cos(p.rot) * bz, rot: p.rot, hw, hd: 0.13 }))
-  return r === 'side' || r === 'desk' || r === 'media' || p.id === 'mini_fridge' ? [{ key: p.key, y: p.y + topOf(p.id), x: p.x, z: p.z, rot: p.rot, hw: w / 2, hd: d / 2 }] : []
+  return r === 'side' || r === 'desk' || r === 'media' || p.id === 'mini_fridge' || flatTopped(p.id) ? [{ key: p.key, y: p.y + topOf(p.id), x: p.x, z: p.z, rot: p.rot, hw: w / 2, hd: d / 2 }] : []
 })
 const local = (s: Surface, x: number, z: number) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), q = Math.sin(s.rot); return [dx * c - dz * q, dx * q + dz * c] }
 const global = (s: Surface, a: number, b: number) => ({ x: s.x + a * Math.cos(s.rot) + b * Math.sin(s.rot), z: s.z - a * Math.sin(s.rot) + b * Math.cos(s.rot) })
@@ -116,7 +118,7 @@ export function carry(child: Spot, from: Spot, to: Spot): Spot {
 }
 
 // ---- walls -------------------------------------------------------------------
-const wallOf = (p: Spot): Wall => { const r = near(p.rot); return r > 0.8 ? 'left' : r < -0.8 ? 'right' : 'back' }
+export const wallOf = (p: Spot): Wall => { const r = near(p.rot); return r > 0.8 ? 'left' : r < -0.8 ? 'right' : 'back' }
 export const panels = (plan: Plan): Panel[] => [
   ...plan.pieces.filter((p) => kindOf(p.id) === 'wall').map((p) => { const wall = wallOf(p), [w, h] = size(p.id); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y + h / 2, w, h } }),
   ...plan.posters.map((p) => { const wall = wallOf(p), [w, h] = artSize(p); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y, w, h } }),

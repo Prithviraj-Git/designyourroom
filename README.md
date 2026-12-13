@@ -28,6 +28,8 @@ Built for the OpenUI "Burn The Chat" buildathon.
 
 **Start from your own room.** Add a photo and the app measures it: where things stand, where the window is, where you stood and how the light was. It builds that room, then shows it next to your photo with a slider between the two. Your photo is kept only in your browser.
 
+**Reimagine it.** Keep your furniture and try another layout, or keep the layout and pick one of nine styles, from Japandi to Indian heritage. Hold the new room next to the old one with the slider, and go back to how it was whenever you like. In a new style the AI rewrites the OpenUI program, and the app writes every place, the size of the room and its window back as they were.
+
 **Live a day in it.** Play the day and watch the sun cross the floor, the evening come in and the lamps switch on.
 
 **Keep it and share it.** Save pictures and a film of your room, or copy a link. Whoever opens the link gets your finished room in 3D and can play with it, without an account.
