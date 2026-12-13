@@ -25,6 +25,7 @@ export function targets(refs: Record<string, Ref>): Map<string, string> {
     if (!r.ref) continue
     const [a, b] = k.split(':')
     if (k === 'tile') m.set(r.ref, 'surface:floor')
+    else if (k === 'window') m.set(r.ref, 'surface:view')
     else if (a === 'poster') m.set(r.ref, `poster-${b}`)
     else if (a === 'finish' && ON.includes(b as Surface)) m.set(r.ref, `surface:${b}`)
     else if (b && CATALOG[b]) { const role = CATALOG[b].role; m.set(r.ref, role === 'fan' || role === 'pendant' ? role : `${b}-${a}-1`) }

@@ -1,5 +1,5 @@
 import { mergeStatements } from '@openuidev/react-lang'
-import { CATALOG, PLACES, sizeOf, STANDARD, type FinishSpec, type Size, type Surface, type Place, type PosterSpec, type Role } from './catalog'
+import { CATALOG, PLACES, sizeOf, STANDARD, type FinishSpec, type Size, type WindowSpec, type Surface, type Place, type PosterSpec, type Role } from './catalog'
 import { KIT } from './kit'
 import { isMade, madeSpec } from './made'
 import { atOf, company, followers, kindOf, reach, ROT, type Plan, type Spot } from './move'
@@ -86,20 +86,26 @@ export function writeShuffle(program: string, d: Design, places: { kind: string;
   return mergeStatements(program, lines.join('\n'))
 }
 /** The Shell line as it stands, with some of it changed. Null when part of it has no line of its own to point at. */
-function shellLine(program: string, d: Design, o: { floor?: string; wall?: string; accent?: string; names?: string[]; size?: Size } = {}): string | null {
+function shellLine(program: string, d: Design, o: { floor?: string; wall?: string; accent?: string; names?: string[]; size?: Size; window?: string | null } = {}): string | null {
   const refs = d.refs ?? {}, s = d.shell, shell = refs.shell?.ref, all = s.finishes ?? []
-  if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || (!o.names && all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref)))) return null
+  if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || (o.window === undefined && s.window && !has(program, refs.window?.ref)) || (!o.names && all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref)))) return null
   const names = o.names ?? all.map((f) => refs[`finish:${f.on}`].ref!), floor = o.floor ?? s.floor, size = sizeOf(o.size ?? s.size)
-  const args = [q(floor), q(o.wall ?? s.wall), q(o.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null', size ? `[${size.join(', ')}]` : 'null']
+  const args = [q(floor), q(o.wall ?? s.wall), q(o.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null', size ? `[${size.join(', ')}]` : 'null', o.window === undefined ? (s.window && refs.window?.ref) || 'null' : o.window ?? 'null']
   while (args.at(-1) === 'null') args.pop()
   return `${shell} = Shell(${args.join(', ')})`
+}
+/** Another window. The usual white one with curtains needs no line, so going back to it takes the line's name out again. */
+export function writeWindow(program: string, d: Design, w: WindowSpec): string | null {
+  const usual = w.style === 'panes' && !w.frame && w.cover === 'curtains', old = d.refs?.window?.ref, name = has(program, old) ? old : line(program, 'window') ? 'window_itself' : 'window'
+  const shell = shellLine(program, d, { window: usual ? null : name }); if (!shell) return null
+  return mergeStatements(program, usual ? shell : `${shell}\n${name} = ${call('Window', [w.style, w.frame, w.cover === 'curtains' ? null : w.cover])}`)
 }
 /** Moves the walls. */
 export function writeSize(program: string, d: Design, plan: Plan, size: Size): string | null {
   const next = shellLine(program, d, { size }); return next && keepToWalls(program, mergeStatements(program, next), d, plan, size)
 }
 /** The size in a program's Shell line. It is the only list of two numbers there. */
-export const sizeIn = (program: string): Size => { const m = /=\s*Shell\([^\n]*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*\)/.exec(program); return (m && sizeOf([Number(m[1]), Number(m[2])])) || STANDARD }
+export const sizeIn = (program: string): Size => { const m = /=\s*Shell\([^\n]*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*(?:,\s*\w+\s*)?\)/.exec(program); return (m && sizeOf([Number(m[1]), Number(m[2])])) || STANDARD }
 /**
  * When walls move, what was put against one by hand goes with it, and whatever stands on that comes along. The rest stays
  * where it was put. Lines that the same change already rewrote are left alone.

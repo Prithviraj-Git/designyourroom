@@ -22,6 +22,7 @@ Built for the OpenUI "Burn The Chat" buildathon.
 - Click anything to swap it, recolour it or remove it.
 - Drag furniture where you want it.
 - Shuffle everything into a new arrangement.
+- Choose another window: arched, round, a steel grid or floor to ceiling, with any frame colour, and curtains or a blind.
 - Make the room small, medium or large, or say a size: "make it 12 by 10 feet".
 - Or just say what to change: "paint the walls terracotta".
 

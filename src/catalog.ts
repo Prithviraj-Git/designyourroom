@@ -137,7 +137,28 @@ export const LOOKS = ['matte', 'satin', 'gloss', 'glow'] as const
 export type FinishSpec = { on: Surface; kind: (typeof FINISHES)[number]; name: string; colors: string[]; brief?: string; repeat?: number; look?: (typeof LOOKS)[number]; /** It is in a photo the person added. */ seen?: boolean }
 /** How much real surface one picture covers, in metres. Curtains count the cloth, not the gathered width. */
 export const SPAN: Record<Surface | Screen, [number, number]> = { monitor: [0.782, 0.336], tv: [1.215, 0.685], back: [4.8, 2.7], walls: [5.9, 2.7], floor: [4.8, 4.4], ceiling: [4.8, 4.4], curtains: [1.3, 2.28], view: [8.5, 6] }
-export const SURFACES: Record<Surface, string> = { back: 'Back wall', walls: 'Side walls', floor: 'Floor', ceiling: 'Ceiling', curtains: 'Curtains', view: 'View outside' }
+export const SURFACES: Record<Surface, string> = { back: 'Back wall', walls: 'Side walls', floor: 'Floor', ceiling: 'Ceiling', curtains: 'Curtains', view: 'Window and view' }
+
+/** The window itself: its shape, the colour of its frame, and what is drawn across it. */
+export const WINDOWS = ['panes', 'clear', 'steel', 'arched', 'tall', 'round'] as const
+export const COVERS = ['curtains', 'blind'] as const
+export type WindowStyle = (typeof WINDOWS)[number]
+export type WindowSpec = { style: WindowStyle; frame?: string; cover: (typeof COVERS)[number] }
+/** What every room has unless its program says otherwise. */
+export const PLAIN_WINDOW: WindowSpec = { style: 'panes', cover: 'curtains' }
+export const WINDOW_NAMES: Record<WindowStyle, string> = { panes: 'Classic panes', clear: 'Clear glass', steel: 'Steel grid', arched: 'Arched', tall: 'Floor to ceiling', round: 'Round' }
+export const frameOf = (w: WindowSpec) => w.frame ?? (w.style === 'steel' ? '#23211f' : '#f3f0e9')
+/** Where the curtain rod or the blind hangs, above any of them. */
+export const ROD = 2.47
+export type Glass = { w: number; h: number; y: number }
+/**
+ * The size of the glass and the height of its middle. The planner keeps to the standard opening in ROOM whatever the
+ * style, so choosing another window never moves the furniture.
+ */
+export function glassOf(style: WindowStyle): Glass {
+  const { w, sill, top } = ROOM.window, round = Math.min(1.46, w), [a, b, l] = style === 'arched' ? [0.62, 2.4, Math.min(w, 1.8)] : style === 'tall' ? [0.11, 2.38, w + 0.2] : style === 'steel' ? [0.7, 2.34, w] : style === 'round' ? [1.58 - round / 2, 1.58 + round / 2, round] : [sill, top, w]
+  return { w: l, h: b - a, y: (a + b) / 2 }
+}
 
 /** Screens are drawn by the same artist as walls. */
 export type Screen = 'monitor' | 'tv'
@@ -158,7 +179,7 @@ export type ZoneSpec = { kind: (typeof KINDS)[number]; name: string; place: Plac
 export const artSize = (p: { format: Format; cols?: number }): [number, number] => (p.format === 'gallery' ? [galleryWidth(p.cols), GALLERY_SIZE[1]] : ART[p.format])
 export type PosterSpec = { cols?: number; seen?: boolean; brief?: string; at?: number[]; format: Format; title: string; style: (typeof POSTERS)[number]; colors: string[]; zone: (typeof KINDS)[number] }
 export type TileSpec = { name: string; center: (typeof TILE_CENTERS)[number]; corner: (typeof TILE_CORNERS)[number]; line: (typeof TILE_LINES)[number]; colors: string[] }
-export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View; size?: Size }
+export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View; size?: Size; window?: WindowSpec }
 export type MomentSpec = { time: number; label: string }
 export type DialSpec = { effect: (typeof EFFECTS)[number]; label: string; low: string; high: string; value: number }
 export const ROOM = { W: 4.8, D: 4.4, H: 2.7, window: { z: -0.15, w: 1.9, sill: 0.85, top: 2.3 }, door: { z: 1.45, w: 0.9, h: 2.08 } }

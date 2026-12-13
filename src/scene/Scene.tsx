@@ -4,7 +4,7 @@ import { Environment, Html, OrbitControls, useGLTF, useTexture } from '@react-th
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing'
 import * as THREE from 'three'
-import { ART, artSize, BEHIND, CATALOG, D, DX, DZ, END, H, ROOM, shade, sizeRoom, SURFACES, W, WALLS, type ShellSpec, type Surface, type TileSpec } from '../catalog'
+import { ART, artSize, BEHIND, CATALOG, D, DX, DZ, END, glassOf, H, PLAIN_WINDOW, ROD, ROOM, shade, sizeRoom, SURFACES, W, WALLS, type Glass, type ShellSpec, type Surface, type TileSpec } from '../catalog'
 import { solve, type Placed, type PlacedPoster } from '../layout'
 import { getState, setState, useStore } from '../store'
 import { DAY, ramp, sunAt } from '../sun'
@@ -21,6 +21,7 @@ import { booksOn, type Book } from '../books'
 import { Studio } from './Studio'
 import { FinishedFloor, pickSurface, Sheet, useFinish } from './Surfaces'
 import { tileTexture } from './tile'
+import { curved, CutAround, Window } from './Window'
 import { paintable, type Picked } from '../pick'
 
 const win = ROOM.window, door = ROOM.door
@@ -85,20 +86,11 @@ function Shell({ shell, glow }: { shell: ShellSpec; glow: number }) {
   const ceilMat = useRef(new THREE.MeshStandardMaterial({ color: '#f2efe9', roughness: 0.95, shadowSide: THREE.DoubleSide })).current
   const clothMat = useRef(new THREE.MeshPhysicalMaterial({ color: '#ece6da', roughness: 0.95, side: THREE.DoubleSide, sheen: 0.4 })).current
   useFinish(accentMat, coat('back'), shade(shell.accent), 0.93); useFinish(wallMat, coat('walls'), shade(shell.wall), 0.93); useFinish(ceilMat, coat('ceiling'), '#f2efe9', 0.95); useFinish(clothMat, coat('curtains'), '#ece6da', 0.95)
-  const drapes = useRef<(THREE.Mesh | null)[]>([])
-  useFrame(() => {
-    // The daylight dial draws real curtains across the window.
-    drapes.current.forEach((m, i) => { if (!m) return; const side = i ? 1 : -1, shut = 1 - live.open, w = 0.5 + shut * (win.w / 2 - 0.03); m.scale.x = w / 0.5; m.position.x = side * (win.w / 2 + 0.45 - w / 2) })
-  })
+  // The glass, and the square in the wall it needs. A curved window fills in the corners of its square itself.
+  const spec = shell.window ?? PLAIN_WINDOW, glass = glassOf(spec.style), win = { z: ROOM.window.z, w: glass.w, sill: glass.y - glass.h / 2, top: glass.y + glass.h / 2 }
   const wz0 = win.z - win.w / 2, wz1 = win.z + win.w / 2, wh = win.top - win.sill
   const left = (z0: number, z1: number, y0: number, y1: number) => <Sheet key={`${z0}${y0}`} w={z1 - z0} h={y1 - y0} u={D / 2 + 1.5 - z1} v={y0} material={wallMat} position={[-W / 2, (y0 + y1) / 2, (z0 + z1) / 2]} rotation={[0, Math.PI / 2, 0]} castShadow {...pickSurface('walls')} />
   const trim = <meshStandardMaterial color="#f3f0e9" roughness={0.55} />
-  const curtain = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.5, 2.28, 60, 10), p = g.attributes.position
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin(x * 62) * 0.032 * (1.15 - y * 0.15) + Math.sin(x * 23 + y) * 0.012) }
-    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.3, uv.getY(i) * 2.28)
-    g.computeVertexNormals(); return g
-  }, [])
   return (
     <group>
       <group {...pickSurface('floor')}><Suspense fallback={null}>{coat('floor') ? <FinishedFloor finish={coat('floor')!} /> : shell.floor === 'tile' && shell.tile ? <TiledFloor spec={shell.tile} /> : <WoodFloor floor={shell.floor === 'tile' ? 'oak' : shell.floor} />}</Suspense></group>
@@ -119,21 +111,15 @@ function Shell({ shell, glow }: { shell: ShellSpec; glow: number }) {
       <mesh position={[0, 0.05, -D / 2 + 0.008]} receiveShadow><boxGeometry args={[W, 0.1, 0.016]} />{trim}</mesh>
       {[-1, 1].map((s) => <mesh key={s} name={s > 0 ? 'near' : undefined} position={[s * (W / 2 - 0.008), 0.05, (END - D / 2) / 2]} receiveShadow><boxGeometry args={[0.016, 0.1, END + D / 2]} />{trim}</mesh>)}
       {shell.trim === 'classic' && <Classic wall={shade(shell.wall)} accent={shade(shell.accent)} back={!coat('back')} sides={!coat('walls')} />}
-      {/* window */}
-      <group position={[-W / 2, win.sill + wh / 2, win.z]} rotation={[0, Math.PI / 2, 0]}>
-        {[[0, wh / 2, win.w, 0.02], [0, -wh / 2, win.w, 0.02], [-win.w / 2, 0, 0.02, wh], [win.w / 2, 0, 0.02, wh]].map(([x, y, w, h], i) => <mesh key={i} position={[x, y, -0.09]} receiveShadow><boxGeometry args={[w, h, 0.18]} />{trim}</mesh>)}
-        {[-win.w / 2 + 0.03, 0, win.w / 2 - 0.03].map((x) => <mesh key={x} position={[x, 0, -0.12]} castShadow><boxGeometry args={[0.05, wh, 0.05]} />{trim}</mesh>)}
-        {[-wh / 2 + 0.03, 0.28, wh / 2 - 0.03].map((y) => <mesh key={y} position={[0, y, -0.12]} castShadow><boxGeometry args={[win.w, 0.045, 0.05]} />{trim}</mesh>)}
-        {/* the sill stops short of the curtains, which hang 5 cm further into the room */}
-        <mesh position={[0, -wh / 2 - 0.01, 0.004]} castShadow receiveShadow><boxGeometry args={[win.w + 0.16, 0.035, 0.075]} />{trim}</mesh>
-        {(focus === 'view' || focus === 'curtains') && <group position={[0, focus === 'view' ? 0 : wh / 2 + 0.17 - 1.14, 0.16]}><Ring w={focus === 'view' ? win.w : win.w + 0.95} d={focus === 'view' ? wh : 2.28} wall strong edge /></group>}
-        <mesh position={[0, 0, -0.115]} {...pickSurface('view')}><planeGeometry args={[win.w, wh]} /><meshStandardMaterial color="#fff" transparent opacity={0.07} metalness={1} roughness={0.04} envMapIntensity={1.6} depthWrite={false} /></mesh>
-        <mesh position={[0, wh / 2 + 0.17, 0.1]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.012, 0.012, win.w + 1.0, 12]} /><meshStandardMaterial color="#26221e" metalness={0.7} roughness={0.4} /></mesh>
-        {[-1, 1].map((s, i) => <mesh key={s} ref={(m) => { drapes.current[i] = m }} geometry={curtain} material={clothMat} position={[s * (win.w / 2 + 0.2), wh / 2 + 0.17 - 1.14, 0.1]} castShadow receiveShadow {...pickSurface('curtains')} />)}
+      <group position={[-W / 2, glass.y, win.z]} rotation={[0, Math.PI / 2, 0]}>
+        <Window spec={spec} glass={glass} u={D / 2 + 1.5 - wz1} wall={wallMat} cloth={clothMat} />
+        {focus === 'view' && <group position={[0, 0, 0.16]}><Ring w={win.w} d={wh} wall strong edge /></group>}
+        {focus === 'curtains' && <group position={[0, spec.cover === 'blind' ? 0.04 : ROD - glass.y - 1.14, 0.16]}><Ring w={spec.cover === 'blind' ? win.w + 0.2 : win.w + 0.95} d={spec.cover === 'blind' ? wh + 0.2 : 2.28} wall strong edge /></group>}
       </group>
       {/* only in the picture from above, where the room becomes a model: the cut edges of its walls and floor */}
       <group name="cutaway" visible={false}>
         {([[-0.06, H / 2, -D / 2 - 0.067, W + 0.12, H, 0.12], [-W / 2 - 0.067, win.sill / 2, 0.075, 0.12, win.sill, D + 0.15], [-W / 2 - 0.067, (H + win.top) / 2, 0.075, 0.12, H - win.top, D + 0.15], [-W / 2 - 0.067, (win.sill + win.top) / 2, (wz0 - D / 2) / 2, 0.12, wh, wz0 + D / 2], [-W / 2 - 0.067, (win.sill + win.top) / 2, (wz1 + D / 2 + 0.15) / 2, 0.12, wh, D / 2 + 0.15 - wz1], [-0.06, -0.068, 0.015, W + 0.12, 0.12, D + 0.27]] as const).map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]}><boxGeometry args={[w, h, d]} /><meshStandardMaterial color="#efe7da" roughness={0.9} /></mesh>)}
+        {curved(spec.style) && <group position={[-W / 2, glass.y, win.z]} rotation={[0, Math.PI / 2, 0]}><CutAround style={spec.style} w={glass.w} h={glass.h}><meshStandardMaterial color="#efe7da" roughness={0.9} /></CutAround></group>}
       </group>
       {/* door */}
       <group name="near" position={[W / 2, 0, door.z]} rotation={[0, -Math.PI / 2, 0]}>
@@ -279,7 +265,7 @@ const airy = (s: ShellSpec) => { const of = (on: Surface, plain: string) => { co
 const MID = 1.7
 /** How the light from the sky is shared out: the part that throws shadows, and how much flat light is left around it. */
 const KEY = 21, SOFT = 0.4, FILL = 0.5
-function Lights({ daylight, warmth, light }: { daylight: number; warmth: number; light: number }) {
+function Lights({ daylight, warmth, light, glass }: { daylight: number; warmth: number; light: number; glass: Glass }) {
   const sun = useRef<THREE.DirectionalLight>(null!), sky = useRef<THREE.RectAreaLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!), bounce = useRef<THREE.SpotLight>(null!), key = useRef<THREE.SpotLight>(null!)
   const { scene, gl } = useThree(), c = useMemo(() => new THREE.Color(), []), w = useMemo(() => new THREE.Color('#ffb070'), [])
   useFrame((_, dt) => {
@@ -317,7 +303,7 @@ function Lights({ daylight, warmth, light }: { daylight: number; warmth: number;
   return (
     <>
       <directionalLight ref={sun} position={[-5, 4, 1]} intensity={0} castShadow shadow-mapSize={[2560, 2560]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={4} shadow-camera-left={-far} shadow-camera-right={far} shadow-camera-top={far} shadow-camera-bottom={-far} shadow-camera-near={0.5} shadow-camera-far={18} />
-      <rectAreaLight ref={sky} args={['#fff', 0, win.w, win.top - win.sill]} position={[-W / 2 + 0.02, (win.top + win.sill) / 2, win.z]} rotation={[0, -Math.PI / 2, 0]} />
+      <rectAreaLight ref={sky} args={['#fff', 0, glass.w, glass.h]} position={[-W / 2 + 0.02, glass.y, win.z]} rotation={[0, -Math.PI / 2, 0]} />
       <spotLight ref={key} position={[-W / 2 + 0.06, (win.top + win.sill) / 2 + 0.25, win.z]} intensity={0} decay={1.1} angle={1.36} penumbra={0.5} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.004} shadow-normalBias={0.05} shadow-radius={5} shadow-intensity={0.6} shadow-camera-near={0.35} shadow-camera-far={9 + Math.max(0, DX + DZ)} />
       <hemisphereLight ref={hemi} args={['#fff', '#b99a78', 0]} /><spotLight ref={bounce} position={[-0.5, 0.02, -0.4]} color="#ffd3a6" intensity={0} distance={7} decay={1.3} angle={1.45} penumbra={1} />
     </>
@@ -419,7 +405,7 @@ function Contents() {
     if (!focus) { if (was) setState({ picked: null }); return }
     if (focus.startsWith('surface:')) {
       const on = focus.slice(8) as Surface, finish = shell.finishes?.find((f) => f.on === on)
-      setState({ picked: { key: focus, kind: 'surface', on, finish, zone: '', label: SURFACES[on], why: finish?.name, color: finish ? (finish.kind === 'plain' ? finish.colors[0] : undefined) : on === 'back' ? shade(shell.accent) : on === 'walls' ? shade(shell.wall) : undefined, ref: refs[`finish:${on}`]?.ref ?? refs.shell?.ref, at: [0, 0, 0], size: [1, 1, 1], rot: 0 } }); return
+      setState({ picked: { key: focus, kind: 'surface', on, finish, zone: '', label: on === 'curtains' && shell.window?.cover === 'blind' ? 'Blind' : SURFACES[on], why: finish?.name, color: finish ? (finish.kind === 'plain' ? finish.colors[0] : undefined) : on === 'back' ? shade(shell.accent) : on === 'walls' ? shade(shell.wall) : undefined, ref: refs[`finish:${on}`]?.ref ?? (on === 'view' || on === 'curtains' ? refs.window?.ref : undefined) ?? refs.shell?.ref, at: [0, 0, 0], size: [1, 1, 1], rot: 0 } }); return
     }
     const piece = plan.pieces.find((p) => p.key === focus) ?? (was?.kind === 'piece' ? plan.pieces.find((p) => refs[`${p.zone}:${p.id}`]?.ref === was.ref) : undefined), art = plan.posters.find((p) => p.key === focus)
     let picked: Picked | null = null
@@ -432,7 +418,7 @@ function Contents() {
   const decor = plan.pieces.filter((p) => p.decor), stood = useStore((s) => s.stood) // walls first, then what stands against them
   return (
     <>
-      <Lights daylight={daylight} warmth={warmth} light={airy(shell)} />
+      <Lights daylight={daylight} warmth={warmth} light={airy(shell)} glass={glassOf((shell.window ?? PLAIN_WINDOW).style)} />
       <Suspense fallback={null}><Shell shell={shell} glow={glow} /><Stands part="walls" /></Suspense>
       <Suspense fallback={null}><Outside view={view} own={shell.finishes?.find((f) => f.on === 'view')} /></Suspense>
       {stood && plan.pieces.map((p) => <Suspense key={`${design!.id}-${p.key}`} fallback={null}><Item item={p} casts={shades.includes(p.key)} shows={refs[`${p.zone}:${p.id}`]?.shows} led={shell.light} color={refs[`${p.zone}:${p.id}`]?.color} delay={delay(p.key)} glow={glow} breeze={breeze} warmth={warmth} books={books[p.key]} lived={lived} strip={shell.trim !== 'classic'} hidden={p.decor && decor.indexOf(p) >= Math.ceil(decor.length * lived)} /></Suspense>)}

@@ -1,14 +1,14 @@
 import { mergeStatements, Renderer } from '@openuidev/react-lang'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { compose, SAMPLES } from './composer'
-import { CATALOG, drawn, screenArt, screenOf, skinKey, SURFACES, type FinishSpec, type Size, type Surface } from './catalog'
+import { CATALOG, drawn, screenArt, screenOf, skinKey, SURFACES, WINDOW_NAMES, type FinishSpec, type Size, type Surface } from './catalog'
 import { library } from './library'
 import { getState, setState, useStore, hooks } from './store'
 import { isMade, start } from './made'
 import { lookAt } from './seen'
 import { photoIn, shrink } from './attach'
 import { PickCard } from './PickCard'
-import { canTurn, describe, inner, keepToWalls, sizeIn, writeDrop, paintable, writeFinish, writeMove, writePiece, writePoster, writeShuffle, writeSize, writeTitle } from './pick'
+import { canTurn, describe, inner, keepToWalls, sizeIn, writeDrop, paintable, writeFinish, writeMove, writePiece, writePoster, writeShuffle, writeSize, writeTitle, writeWindow } from './pick'
 import { Sizes } from './Sizes'
 import { nudge, turned, type Spot } from './move'
 import { live } from './scene/live'
@@ -279,7 +279,7 @@ export default function App() {
         onPaint={(c) => picked.on ? c && paint(picked.on, c) : patch(writePiece(program, picked, picked.item!, picked.why, c), `Make the ${picked.label} ${c ?? 'its original colour'}`)}
         onTurn={turn}
         onFormat={(format) => { const a = live.plan?.posters.find((x) => x.key === picked.key); if (a) patch(writePoster(program, picked, { ...a, format }), '') }}
-        onAsk={(t) => void run(t)} onFloor={(floor) => cover('floor', null, { floor }, `Make it a ${floor} floor`)} onFinish={(f) => cover(f.on, f)}
+        onAsk={(t) => void run(t)} onFloor={(floor) => cover('floor', null, { floor }, `Make it a ${floor} floor`)} onFinish={(f) => cover(f.on, f)} onWindow={(w) => { const d = getState().design; patch(d ? writeWindow(program, d, w) : null, `Change the window to ${WINDOW_NAMES[w.style]}, ${w.cover}`) }}
         onRedo={drawn(picked.finish) ? () => { const f = picked.finish!; void import('./skins').then((m) => m.startSkin(f, true)) } : picked.item && isMade(picked.item) ? () => void start(picked.item!, true) : undefined}
         onDrop={drop} onClose={() => setState({ focus: null })} onLine={() => setState({ code: true })} />}
       {shelf && started && !busy && <aside className="shelf" aria-label="My rooms"><Rooms rooms={rooms} current={rid.current} onOpen={open} onDelete={remove} /></aside>}
