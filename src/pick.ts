@@ -129,6 +129,8 @@ export function holdShell(was: string, answer: string, d: Design): string {
   const next = Array.from({ length: 12 }, (_, i) => ([3, 9, 10, 11].includes(i) ? a[i] : b[i]) ?? 'null'); while (next.at(-1) === 'null') next.pop()
   return mergeStatements(now, [`${shell} = Shell(${next.join(', ')})`, ...(has(was, pane) ? [line(was, pane)!] : [])].join('\n'))
 }
+/** What a thing is, in one word: "Dressing Table with Tall Mirror" is a table. */
+const noun = (name = '') => name.replace(/"/g, '').split(/\s(?:with|for|on|and|in|under|by)\s/i)[0].trim().split(/\s+/).at(-1)!.toLowerCase().replace(/s$/, '')
 /** A new style changes what things look like, never where they are: every place, the size of the room and its window are written back as they were. */
 export function holdPlaces(was: string, answer: string, d: Design, plan: Plan): string {
   const now = inRows(answer)
@@ -144,6 +146,9 @@ export function holdPlaces(was: string, answer: string, d: Design, plan: Plan): 
   const argsAt = (l?: string) => /^\s*\w+\s*=\s*\w+\((.*)\)\s*$/.exec(l ?? '')?.[1].match(ARG)
   for (const m of now.matchAll(/^\s*(\w+)\s*=\s*(?:Piece|Made|Small|Poster|Finish)\(/gm)) write(m[1], (a, type) => {
     const at = set.get(m[1]), i = { Piece: 3, Made: 5, Small: 4, Poster: 6 }[type]; if (at && i !== undefined) a[i] = at
+    // An ironing board in another style is still an ironing board. If it became something else, it stays as it was.
+    const before = type === 'Made' || type === 'Small' ? argsAt(line(was, m[1])) : null, word = noun(before?.[0])
+    if (before && word && !`${a[0]} ${a[brief[type]]}`.toLowerCase().includes(word)) { a.splice(0, a.length, ...before); if (at && i !== undefined) { while (a.length < i) a.push('null'); a[i] = at } return }
     if (type in seen && a[seen[type]] && argsAt(line(was, m[1]))?.[brief[type]] !== a[brief[type]]) a[seen[type]] = 'null'
   })
   const old = shell && argsOf(line(was, shell)), held = pane && line(was, pane) ? /^\s*\w+\s*=\s*Window\((.*)\)\s*$/.exec(line(was, pane)!)?.[1].match(ARG) : null

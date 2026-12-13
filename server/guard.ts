@@ -19,6 +19,8 @@ export const limits = (env: Env) => ({
   // A cleared cookie makes a new visitor, so an address has a limit too. It is wider, because a home or an office shares one.
   address: Number(env.ROOMS_PER_ADDRESS) || 6,
 })
+/** A room from a photo is also held against it and put right, and a new style makes most things again. */
+const PHOTO = 18, STYLE = 12
 /** A room takes about this many calls: itself, its wall art, its surfaces and its small things. */
 const ROOM = 7, HELP = 12, DAY = 86400, COOKIE = 'visitor', LEFT = 'rooms_left', MONTHS = 60 * DAY
 
@@ -77,7 +79,7 @@ export async function guard(route: Route, req: Request, env: Env, count: Counter
   const r = await answer(new Request(req.url, { method: 'POST', body: text, signal: req.signal }))
   // Nothing is counted against the visitor when the AI did not answer.
   if (!r.ok) { if (kind === 'room') await count.add(door, -1, DAY); return r }
-  if (kind === 'room') { v.rooms++; v.help += HELP } else if (kind === 'change') { v.changes++; v.help += 4 } else v.help--
+  if (kind === 'room') { v.rooms++; v.help += body.image ? PHOTO : HELP } else if (kind === 'change') { v.changes++; v.help += body.reimagine === true ? STYLE : 4 } else v.help--
   const h = new Headers(r.headers), secure = new URL(from).protocol === 'https:' ? '; Secure' : ''
   h.append('Set-Cookie', `${COOKIE}=${seal(v, env)}; Path=/; Max-Age=${MONTHS}; HttpOnly; SameSite=Lax${secure}`)
   h.append('Set-Cookie', `${LEFT}=${Math.max(0, max.rooms - v.rooms)}; Path=/; Max-Age=${MONTHS}; SameSite=Lax${secure}`)
