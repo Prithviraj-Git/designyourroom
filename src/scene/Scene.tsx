@@ -4,14 +4,14 @@ import { Environment, Html, OrbitControls, useGLTF, useTexture } from '@react-th
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing'
 import * as THREE from 'three'
-import { ART, artSize, CATALOG, ROOM, shade, SURFACES, WALLS, type ShellSpec, type Surface, type TileSpec } from '../catalog'
+import { ART, artSize, BEHIND, CATALOG, D, DX, DZ, END, H, ROOM, shade, sizeRoom, SURFACES, W, WALLS, type ShellSpec, type Surface, type TileSpec } from '../catalog'
 import { solve, type Placed, type PlacedPoster } from '../layout'
 import { getState, setState, useStore } from '../store'
 import { DAY, ramp, sunAt } from '../sun'
 import { grab } from './drag'
 import { live, shadow, stir } from './live'
 import { stock } from '../stock'
-import { viewOf } from '../shots'
+import { standing, viewOf } from '../shots'
 import { hangs, isMade, start } from '../made'
 import { Kit, Made, Working } from './Built'
 import { KIT } from '../kit'
@@ -19,11 +19,11 @@ import { Outside } from './Outside'
 import { BedGlow, Books, Fan, Monitor, Piano, Pillows, Poster, Strip, Throw, TV } from './props'
 import { booksOn, type Book } from '../books'
 import { Studio } from './Studio'
-import { BEHIND, END, FinishedFloor, pickSurface, Sheet, useFinish } from './Surfaces'
+import { FinishedFloor, pickSurface, Sheet, useFinish } from './Surfaces'
 import { tileTexture } from './tile'
 import { paintable, type Picked } from '../pick'
 
-const { W, D, H } = ROOM, win = ROOM.window, door = ROOM.door
+const win = ROOM.window, door = ROOM.door
 const EMPTY: ShellSpec = { floor: 'oak', wall: 'chalk', accent: 'chalk', time: 8.5, view: 'mountains' }
 const damp = THREE.MathUtils.damp
 
@@ -32,12 +32,12 @@ const aniso = (t: THREE.Texture) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; 
 /** The AI writes the tile as one OpenUI line; we draw it as a real floor. */
 function TiledFloor({ spec }: { spec: TileSpec }) {
   const map = useMemo(() => aniso(tileTexture(spec)), [JSON.stringify(spec)])
-  useEffect(() => { map.repeat.set(W / 0.8, (D + 3 + BEHIND) / 0.8); map.offset.y = -BEHIND / 0.8; return () => map.dispose() }, [map])
+  useEffect(() => { map.repeat.set(W / 0.8, (D + 3 + BEHIND) / 0.8); map.offset.y = -BEHIND / 0.8; return () => map.dispose() }, [map, W, D])
   return <mesh position={[0, 0, BEHIND / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[W, D + 3 + BEHIND]} /><meshStandardMaterial map={map} roughness={0.42} envMapIntensity={1.1} /></mesh>
 }
 function WoodFloor({ floor: f }: { floor: string }) {
   const floor = useTexture({ map: `/textures/${f}_diff.webp`, normalMap: `/textures/${f}_nor.webp`, roughnessMap: `/textures/${f}_rough.webp` })
-  useMemo(() => { Object.values(floor).forEach((t) => { aniso(t); t.repeat.set(W / 2.2, (D + 3 + BEHIND) / 2.2); t.offset.y = -BEHIND / 2.2; t.needsUpdate = true }); floor.map.colorSpace = THREE.SRGBColorSpace }, [floor])
+  useMemo(() => { Object.values(floor).forEach((t) => { aniso(t); t.repeat.set(W / 2.2, (D + 3 + BEHIND) / 2.2); t.offset.y = -BEHIND / 2.2; t.needsUpdate = true }); floor.map.colorSpace = THREE.SRGBColorSpace }, [floor, W, D])
   return <mesh position={[0, 0, BEHIND / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[W, D + 3 + BEHIND]} /><meshStandardMaterial {...floor} roughness={1} normalScale={new THREE.Vector2(0.7, 0.7)} envMapIntensity={0.9} /></mesh>
 }
 
@@ -49,7 +49,7 @@ function WoodFloor({ floor: f }: { floor: string }) {
 const CORNICE = (() => { const p = new THREE.Shape(); p.moveTo(0, 0); p.lineTo(0.02, 0); p.quadraticCurveTo(0.028, 0.092, 0.118, 0.104); p.lineTo(0.128, 0.104); p.lineTo(0.128, 0.13); p.lineTo(0, 0.13); p.closePath(); return p })()
 function Classic({ wall, accent, back, sides }: { wall: string; accent: string; back: boolean; sides: boolean }) {
   const long = END + D / 2, white = <meshStandardMaterial color="#f3f0e9" roughness={0.6} />
-  const runs = useMemo(() => [W, long].map((depth) => new THREE.ExtrudeGeometry(CORNICE, { depth, bevelEnabled: false, curveSegments: 10 })), [long])
+  const runs = useMemo(() => [W, long].map((depth) => new THREE.ExtrudeGeometry(CORNICE, { depth, bevelEnabled: false, curveSegments: 10 })), [long, W])
   useEffect(() => () => runs.forEach((g) => g.dispose()), [runs])
   // Strips of moulding in the plane of a wall: t runs along it, n is how far it stands out.
   const strip = (on: 'back' | 'right', key: string, t0: number, t1: number, y0: number, y1: number, n: number, c: string) => <mesh key={key} position={on === 'back' ? [(t0 + t1) / 2, (y0 + y1) / 2, -D / 2 + n / 2] : [W / 2 - n / 2, (y0 + y1) / 2, (t0 + t1) / 2]} castShadow receiveShadow><boxGeometry args={on === 'back' ? [t1 - t0, y1 - y0, n] : [n, y1 - y0, t1 - t0]} /><meshStandardMaterial color={c} roughness={0.88} /></mesh>
@@ -111,7 +111,7 @@ function Shell({ shell, glow }: { shell: ShellSpec; glow: number }) {
       {focus === 'ceiling' && <group position={[0, H - 0.02, 0]} rotation={[Math.PI, 0, 0]}><Ring w={W - 0.2} d={D - 0.2} strong edge /></group>}
       {focus === 'walls' && [-1, 1].map((s) => <group key={s} position={[s * (W / 2 - 0.02), H / 2, 0]} rotation={[0, (-s * Math.PI) / 2, 0]}><Ring w={D - 0.2} d={H - 0.2} wall strong edge /></group>)}
       {/* coloured light along the top of the back wall */}
-      {shell.light && <group position={[0, H - 0.03, -D / 2 + 0.03]}><mesh><boxGeometry args={[W - 0.04, 0.02, 0.02]} /><meshBasicMaterial color={new THREE.Color(shell.light).multiplyScalar(0.4 + glow * 2.2)} toneMapped={false} /></mesh>{[-1.5, 0, 1.5].map((x) => <pointLight key={x} position={[x, -0.42, 0.5]} color={shell.light} intensity={glow * 2.2} distance={4} decay={1.5} />)}</group>}
+      {shell.light && <group position={[0, H - 0.03, -D / 2 + 0.03]}><mesh><boxGeometry args={[W - 0.04, 0.02, 0.02]} /><meshBasicMaterial color={new THREE.Color(shell.light).multiplyScalar(0.4 + glow * 2.2)} toneMapped={false} /></mesh>{[-1.5 - DX / 3, 0, 1.5 + DX / 3].map((x) => <pointLight key={x} position={[x, -0.42, 0.5]} color={shell.light} intensity={glow * 2.2} distance={4} decay={1.5} />)}</group>}
       {left(-D / 2, wz0, 0, H)}{left(wz1, END, 0, H)}{left(wz0, wz1, 0, win.sill)}{left(wz0, wz1, win.top, H)}
       {/* never seen: thick outer walls, so no sun leaks in through the corners */}
       {([[0, H / 2, END + 0.12, W + 1, H + 0.6, 0.2], [0, H / 2, -D / 2 - 0.14, W + 0.6, H + 0.6, 0.2], [W / 2 + 0.14, H / 2, 0.75 + BEHIND / 2, 0.2, H + 0.6, D + 2.2 + BEHIND], [0, H + 0.14, 0.75 + BEHIND / 2, W + 0.36, 0.2, D + 2.2 + BEHIND]] as const).map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]} castShadow><boxGeometry args={[w, h, d]} /><meshBasicMaterial colorWrite={false} depthWrite={false} shadowSide={THREE.DoubleSide} /></mesh>)}
@@ -304,18 +304,21 @@ function Lights({ daylight, warmth, light }: { daylight: number; warmth: number;
     hemi.current.intensity = amb * through * 0.75 * FILL * (1 + dusk * 0.5); air(el, hemi.current.color).lerp(w, Math.min(1, warmth * 0.3 + dusk * (0.5 + warmth * 0.6)))
     // Where the sun lands it lights the rest of the room from below, so that glow follows the patch of light.
     const reach = Math.min(4.2, 1.57 / Math.max(0.12, d[1] / Math.hypot(d[0], d[2]))), h = Math.hypot(d[0], d[2])
-    bounce.current.position.set(THREE.MathUtils.clamp(-W / 2 - (d[0] / h) * reach, -1.9, 1.9), -0.25, THREE.MathUtils.clamp(win.z - (d[2] / h) * reach, -1.8, 1.6))
+    bounce.current.position.set(THREE.MathUtils.clamp(-W / 2 - (d[0] / h) * reach, 0.5 - W / 2, W / 2 - 0.5), -0.25, THREE.MathUtils.clamp(win.z - (d[2] / h) * reach, 0.4 - D / 2, D / 2 - 0.6))
     bounce.current.intensity = power * live.open * Math.max(0, -d[0]) * 0.6; bounce.current.color.copy(sun.current.color).lerp(w, 0.25)
     live.lamps = ramp(el, [[-8, 1.3], [-1, 1], [10, 0.45], [30, 0.2]]) * (1 + (1 - live.open) * 1.2) * (1 + adapt * 0.7)
     scene.environmentIntensity = amb * through * 0.55 * FILL
     gl.toneMappingExposure = ramp(el, [[-12, 1.6], [0, 1.4], [20, 1.34]]) * (1 + adapt * 0.55)
   }, -1)
-  useEffect(() => { const b = bounce.current, t = sun.current.target, k = key.current.target; b.target.position.set(0.4, 3, -0.8); t.position.set(0, 0, MID); k.position.set(W / 2, 0.1, win.z + 0.5); scene.add(b.target, t, k); return () => { scene.remove(b.target, t, k) } }, [scene])
+  useEffect(() => { const b = bounce.current, t = sun.current.target, k = key.current.target; b.target.position.set(0.4, 3, -0.8); t.position.set(0, 0, MID); k.position.set(W / 2, 0.1, win.z + 0.5); scene.add(b.target, t, k); return () => { scene.remove(b.target, t, k) } }, [scene, W, D])
+  // The sun's shadows reach every corner of the room, the part behind the viewer included.
+  const far = 5.3 + Math.max(0, Math.hypot(W / 2, END - MID) - Math.hypot(2.4, 4.6))
+  useEffect(() => { const c = sun.current.shadow.camera; c.left = c.bottom = -far; c.right = c.top = far; c.updateProjectionMatrix(); stir(0.5) }, [far])
   return (
     <>
-      <directionalLight ref={sun} position={[-5, 4, 1]} intensity={0} castShadow shadow-mapSize={[2560, 2560]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={4} shadow-camera-left={-5.3} shadow-camera-right={5.3} shadow-camera-top={5.3} shadow-camera-bottom={-5.3} shadow-camera-near={0.5} shadow-camera-far={18} />
+      <directionalLight ref={sun} position={[-5, 4, 1]} intensity={0} castShadow shadow-mapSize={[2560, 2560]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={4} shadow-camera-left={-far} shadow-camera-right={far} shadow-camera-top={far} shadow-camera-bottom={-far} shadow-camera-near={0.5} shadow-camera-far={18} />
       <rectAreaLight ref={sky} args={['#fff', 0, win.w, win.top - win.sill]} position={[-W / 2 + 0.02, (win.top + win.sill) / 2, win.z]} rotation={[0, -Math.PI / 2, 0]} />
-      <spotLight ref={key} position={[-W / 2 + 0.06, (win.top + win.sill) / 2 + 0.25, win.z]} intensity={0} decay={1.1} angle={1.36} penumbra={0.5} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.004} shadow-normalBias={0.05} shadow-radius={5} shadow-intensity={0.6} shadow-camera-near={0.35} shadow-camera-far={9} />
+      <spotLight ref={key} position={[-W / 2 + 0.06, (win.top + win.sill) / 2 + 0.25, win.z]} intensity={0} decay={1.1} angle={1.36} penumbra={0.5} castShadow shadow-mapSize={[1536, 1536]} shadow-bias={-0.004} shadow-normalBias={0.05} shadow-radius={5} shadow-intensity={0.6} shadow-camera-near={0.35} shadow-camera-far={9 + Math.max(0, DX + DZ)} />
       <hemisphereLight ref={hemi} args={['#fff', '#b99a78', 0]} /><spotLight ref={bounce} position={[-0.5, 0.02, -0.4]} color="#ffd3a6" intensity={0} distance={7} decay={1.3} angle={1.45} penumbra={1} />
     </>
   )
@@ -338,7 +341,7 @@ function Budget() {
   return null
 }
 
-const LOOK = new THREE.Vector3(0, 1.08, -0.7)
+const LOOK = new THREE.Vector3(...standing().look)
 function Camera() {
   const { camera, size } = useThree()
   useEffect(() => {
@@ -358,6 +361,13 @@ function Camera() {
     const look = new THREE.Vector3(...v.look), pos = new THREE.Vector3(...v.pos)
     side.current = Math.atan2(pos.x - look.x, pos.z - look.z); goal.current = { pos, look }; setMoving(true)
   }, [spot])
+  // When the walls move, so does the spot to see it all from.
+  const room = useStore((s) => s.design?.shell.size), measure = room?.join(), was = useRef(measure)
+  useEffect(() => {
+    if (was.current === measure) return
+    was.current = measure; sizeRoom(room); const s = standing(), to = { pos: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look) }
+    if (getState().picked) home.current = to; else { goal.current = to; setMoving(true) }
+  }, [measure])
   useFrame((_, dt) => {
     const g = goal.current, c = controls.current; if (!g || !c) return
     const k = 1 - Math.exp(-4.2 * Math.min(dt, 0.05)); camera.position.lerp(g.pos, k); c.target.lerp(g.look, k)
@@ -370,13 +380,13 @@ function Camera() {
     const c = controls.current; if (!c || moving) return
     const { x, y } = c.target, far = Math.max(0.01, camera.position.distanceTo(c.target)), unit = (v: number) => THREE.MathUtils.clamp(v, -1, 1)
     c.minPolarAngle = Math.max(near ? 0.8 : 1.18, Math.acos(unit((H - 0.2 - y) / far))); c.maxPolarAngle = Math.max(c.minPolarAngle, Math.min(near ? 1.6 : 1.56, Math.acos(unit((0.2 - y) / far))))
-    c.maxDistance = Math.min(near ? 5 : 6.8, END - 0.2 - c.target.z)
+    c.maxDistance = Math.min(near ? 5 : 6.8 + Math.max(0, DZ), END - 0.2 - c.target.z)
     const mid = near ? side.current : 0, wide = near ? 0.6 : swing, edge = W / 2 - 0.2
     c.minAzimuthAngle = Math.min(mid, Math.max(mid - wide, Math.asin(unit((-edge - x) / far)))); c.maxAzimuthAngle = Math.max(mid, Math.min(mid + wide, Math.asin(unit((edge - x) / far))))
   }, -2)
   useEffect(() => { live.controls = controls.current }, [])
   return <OrbitControls ref={controls} makeDefault target={LOOK} enablePan={false} enableDamping dampingFactor={0.06} rotateSpeed={0.35} zoomSpeed={0.5} onStart={() => { goal.current = null; setMoving(false) }}
-    minDistance={moving ? 0.2 : near ? 0.8 : 3} maxDistance={moving ? 20 : near ? 5 : 6.8} minAzimuthAngle={moving ? -Infinity : near ? side.current - 0.6 : -swing} maxAzimuthAngle={moving ? Infinity : near ? side.current + 0.6 : swing} minPolarAngle={moving ? 0.1 : near ? 0.8 : 1.18} maxPolarAngle={moving ? 3 : near ? 1.6 : 1.56} />
+    minDistance={moving ? 0.2 : near ? 0.8 : 3} maxDistance={moving ? 20 : near ? 5 : 6.8 + Math.max(0, DZ)} minAzimuthAngle={moving ? -Infinity : near ? side.current - 0.6 : -swing} maxAzimuthAngle={moving ? Infinity : near ? side.current + 0.6 : swing} minPolarAngle={moving ? 0.1 : near ? 0.8 : 1.18} maxPolarAngle={moving ? 3 : near ? 1.6 : 1.56} />
 }
 
 function Framed({ id, title, size: [w, h], children }: { id: string; title: string; size: [number, number]; children: React.ReactNode }) {
@@ -386,9 +396,12 @@ function Framed({ id, title, size: [w, h], children }: { id: string; title: stri
 
 function Contents() {
   const design = useStore((s) => s.design), dials = useStore((s) => s.dials)
-  const shell = design?.shell ?? EMPTY, d = (k: string, v: number) => (dials[k] ?? v) / 100
+  const shell = design?.shell ?? EMPTY
+  // Before anything is planned or drawn: from here on every measurement is of this room.
+  sizeRoom(shell.size)
+  const d = (k: string, v: number) => (dials[k] ?? v) / 100
   const daylight = d('daylight', 100), warmth = d('warmth', 45), glow = shell.light ? d('glow', 70) : 0, breeze = d('breeze', 55), view = useStore((s) => s.view), lived = d('lived_in', 100)
-  const pins = Object.fromEntries(Object.entries(design?.refs ?? {}).filter(([, r]) => r.pin).map(([k, r]) => [k, r.pin])), sig = JSON.stringify([design?.zones, design?.posters, pins, design?.zones.flatMap((z) => z.pieces.filter(isMade).map(hangs))])
+  const pins = Object.fromEntries(Object.entries(design?.refs ?? {}).filter(([, r]) => r.pin).map(([k, r]) => [k, r.pin])), sig = JSON.stringify([shell.size, design?.zones, design?.posters, pins, design?.zones.flatMap((z) => z.pieces.filter(isMade).map(hangs))])
   const plan = useMemo(() => (design ? solve(design.zones, design.posters, pins) : { pieces: [], posters: [], dropped: [] }), [sig])
   const known = useRef({ id: 0, seen: new Map<string, number>(), next: 0 })
   // An empty room forgets when things arrived, so the next room's things are spaced afresh.
@@ -443,7 +456,7 @@ export default function Scene() {
   // The stockroom (stock.ts) fetches furniture ahead and hands over the likeliest pieces here, to be unpacked before they are placed.
   useEffect(() => { stock.unpack = (id) => { try { useGLTF.preload(`/models/${id}.glb`) } catch { /* it loads when it is needed */ } }; return () => { stock.unpack = null } }, [])
   return (
-    <Canvas onPointerMissed={() => setState({ focus: null })} shadows="percentage" dpr={1} gl={{ antialias: false, powerPreference: 'high-performance' }} camera={{ position: [1.15, 1.55, 4.85], fov: 46, near: 0.1, far: 60 }}>
+    <Canvas onPointerMissed={() => setState({ focus: null })} shadows="percentage" dpr={1} gl={{ antialias: false, powerPreference: 'high-performance' }} camera={{ position: standing().pos, fov: 46, near: 0.1, far: 60 }}>
       <color attach="background" args={['#cfc8bc']} />
       <Suspense fallback={null}><Environment files="/textures/studio.hdr" environmentIntensity={0.3} /><Stands part="light" /></Suspense>
       <Opened /><Camera /><Budget /><Studio composer={composer} />

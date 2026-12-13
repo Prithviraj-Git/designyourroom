@@ -36,7 +36,9 @@ export async function startSkin(f: ArtSpec, again = false) {
   const k = skinKey(f), had = getState().skins[k]; if (f.kind === 'plain' || !f.brief || held.has(k) || had?.status === 'busy' || (had?.status === 'done' && !again)) return
   const old = earlier(f), before = again || !old ? undefined : getState().skins[old].text
   const [w, h] = SPAN[f.on], long = f.on === 'monitor' || f.on === 'tv' ? 1280 : f.kind === 'mural' ? 2048 : 1400
-  const show = async (text: string) => { const t = f.kind === 'mural' ? await svgTexture(text, long, Math.round((long * h) / w)) : await svgTexture(seamless(text), long, long); TEX.get(k)?.dispose(); TEX.set(k, t); put(k, { status: 'done', text }) }
+  // Its own shape, not the wall's: it may have been painted when the room had another size.
+  const tall = (text: string) => { const [, , a, b] = (/viewBox="([^"]+)"/.exec(text)?.[1] ?? '').split(/[\s,]+/).map(Number), own = b / a; return own > 0.1 && own < 10 ? own : h / w }
+  const show = async (text: string) => { const t = f.kind === 'mural' ? await svgTexture(text, long, Math.round(long * tall(text))) : await svgTexture(seamless(text), long, long); TEX.get(k)?.dispose(); TEX.set(k, t); put(k, { status: 'done', text }) }
   // Drawn on an earlier visit: it goes straight up, with no wait and nothing to announce.
   if (!again && !had) { held.add(k); const old = await kept(`skin:${k}`).finally(() => held.delete(k)); if (getState().skins[k]) return; if (old) try { await show(old); return } catch { /* a bad copy: draw it again */ } }
   // A room opened from a link never asks the AI for anything by itself.

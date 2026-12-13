@@ -1,4 +1,4 @@
-import { ART, artSize, CATALOG, ROOM } from './catalog'
+import { ART, artSize, CATALOG, D, H, ROOM, W } from './catalog'
 import type { Placed, PlacedPoster } from './layout'
 
 /*
@@ -13,7 +13,7 @@ type Thing = Spot & { id: string; key: string }
 type Wall = 'back' | 'left' | 'right'
 type Panel = { key: string; wall: Wall; t: number; y: number; w: number; h: number }
 
-const { W, D, H } = ROOM, RAD = Math.PI / 180
+const RAD = Math.PI / 180
 const size = (id: string) => CATALOG[id].size, role = (id: string) => CATALOG[id].role
 export const ROT: Record<Wall, number> = { back: 0, left: Math.PI / 2, right: -Math.PI / 2 }
 /** Board heights, measured from the models: [height, centre x, usable half width, centre z]. */
@@ -58,8 +58,8 @@ export function hits(a: Box, b: Box, tolerance = 0.03) {
   }
   return true
 }
-const DOOR: Box = { x: W / 2 - 0.425, z: ROOM.door.z, w: 0.85, d: 1, rot: 0 }
-const reach = (id: string, rot: number) => { const k = id.startsWith('plant') ? 0.8 : 1, [w, , d] = size(id).map((v) => v * k), c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); return [(w * c + d * s) / 2, (w * s + d * c) / 2] }
+const doorway = (): Box => ({ x: W / 2 - 0.425, z: ROOM.door.z, w: 0.85, d: 1, rot: 0 })
+export const reach = (id: string, rot: number) => { const k = id.startsWith('plant') ? 0.8 : 1, [w, , d] = size(id).map((v) => v * k), c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); return [(w * c + d * s) / 2, (w * s + d * c) / 2] }
 const inside = (id: string, s: Spot): Spot => { const [a, b] = reach(id, s.rot); return { ...s, x: clamp(s.x, -W / 2 + a, W / 2 - a), z: clamp(s.z, -D / 2 + b, D / 2 - b) } }
 /** A chair belongs under its desk and a bench under its piano. */
 export const pair = (a: string, b: string) => ['desk,deskchair', 'deskchair,desk', 'piano,bench', 'bench,piano'].includes(`${role(a)},${role(b)}`)
@@ -71,7 +71,7 @@ export function blocked(id: string, s: Spot, others: Thing[], slack = 0.035): bo
   if (kind === 'ceiling') return others.some((o) => kindOf(o.id) === 'ceiling' && hits(me, boxOf(o), slack))
   if (kind === 'top' && s.y >= 0.03) return others.some((o) => kindOf(o.id) === 'top' && role(o.id) !== 'cushions' && Math.abs(o.y - s.y) < 0.1 && hits(me, boxOf(o), 0.04))
   const [a, b] = reach(id, s.rot)
-  if (Math.abs(s.x) + a > W / 2 + 0.02 || Math.abs(s.z) + b > D / 2 + 0.02 || hits(me, DOOR, slack)) return true
+  if (Math.abs(s.x) + a > W / 2 + 0.02 || Math.abs(s.z) + b > D / 2 + 0.02 || hits(me, doorway(), slack)) return true
   return others.some((o) => low(o) && !pair(id, o.id) && hits(me, boxOf(o), slack))
 }
 export function nearestFree(id: string, s: Spot, others: Thing[], max: number, slack = 0.035): Spot | null {
@@ -121,10 +121,10 @@ export const panels = (plan: Plan): Panel[] => [
   ...plan.pieces.filter((p) => kindOf(p.id) === 'wall').map((p) => { const wall = wallOf(p), [w, h] = size(p.id); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y + h / 2, w, h } }),
   ...plan.posters.map((p) => { const wall = wallOf(p), [w, h] = artSize(p); return { key: p.key, wall, t: wall === 'back' ? p.x : p.z, y: p.y, w, h } }),
 ]
-const OPEN: [Wall, number, number, number][] = [['left', ROOM.window.z - ROOM.window.w / 2 - 0.35, ROOM.window.z + ROOM.window.w / 2 + 0.35, ROOM.window.sill - 0.05], ['right', ROOM.door.z - 0.55, ROOM.door.z + 0.55, 0]]
+const openings = (): [Wall, number, number, number][] => [['left', ROOM.window.z - ROOM.window.w / 2 - 0.35, ROOM.window.z + ROOM.window.w / 2 + 0.35, ROOM.window.sill - 0.05], ['right', ROOM.door.z - 0.55, ROOM.door.z + 0.55, 0]]
 export const panelBlocked = (p: Panel, all: Panel[]) =>
   Math.abs(p.t) + p.w / 2 > (p.wall === 'back' ? W : D) / 2 - 0.02 || p.y + p.h / 2 > H - 0.05 || p.y - p.h / 2 < 0.15 ||
-  OPEN.some(([wall, a, b, y]) => wall === p.wall && p.t + p.w / 2 > a && p.t - p.w / 2 < b && p.y + p.h / 2 > y) ||
+  openings().some(([wall, a, b, y]) => wall === p.wall && p.t + p.w / 2 > a && p.t - p.w / 2 < b && p.y + p.h / 2 > y) ||
   all.some((o) => o.key !== p.key && o.wall === p.wall && Math.abs(o.t - p.t) < (o.w + p.w) / 2 + 0.03 && Math.abs(o.y - p.y) < (o.h + p.h) / 2 + 0.03)
 const panelSpot = (p: Panel, off: number, drop: number): Spot => ({ ...(p.wall === 'back' ? { x: p.t, z: -D / 2 + off } : { x: p.wall === 'left' ? -W / 2 + off : W / 2 - off, z: p.t }), y: p.y - drop, rot: ROT[p.wall] })
 

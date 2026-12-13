@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { artSize, CATALOG, shade } from './catalog'
+import { artSize, CATALOG, DX, DZ, shade } from './catalog'
 import { linesOf, targets } from './Code'
 import { canFilm, recorder, takesFor } from './film'
 import { company, settleAt, type Spot } from './move'
@@ -560,7 +560,7 @@ export async function launchFilm(o: { title: string; person: string; program: st
     let up = -1
     scenes.push({
       name: 'other people’s rooms', seconds: T10, soft: 0.5, fall: 0.5, beats: turns.map((s, i) => ({ t: s.on, name: others[i].title })),
-      cam: (k) => { const g = lerp(-1, 1, lerp(k, ease(k), 0.45)), a = g * 0.56; return { pos: [Math.sin(a) * 3.85, 1.5 + 0.1 * g * g, centre[2] + Math.cos(a) * (5.35 - 0.75 * g * g)], look: [0.12 * g, centre[1], centre[2]], fov: 46 + 3 * g * g, blur: 0 } },
+      cam: (k) => { const g = lerp(-1, 1, lerp(k, ease(k), 0.45)), a = g * 0.56; return { pos: [Math.sin(a) * (3.85 + DX / 2), 1.5 + 0.1 * g * g, centre[2] + Math.cos(a) * (5.35 + DZ / 2 - 0.75 * g * g)], look: [0.12 * g, centre[1], centre[2]], fov: 46 + 3 * g * g, blur: 0 } },
       enter: () => setState({ gift: true }),
       stage: async (t) => {
         const n = turns.findLastIndex((s) => t >= s.on)

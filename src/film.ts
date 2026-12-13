@@ -1,4 +1,4 @@
-import { CATALOG } from './catalog'
+import { CATALOG, DX, DZ } from './catalog'
 import { live } from './scene/live'
 import type { Pose } from './scene/Studio'
 import { clear, closeUps, shotsFor, type Shot, type V3 } from './shots'
@@ -22,9 +22,9 @@ const about = (look: V3, pos: V3, turn: number, reach = 1): V3 => { const dx = p
 
 export function takesFor(plan: Plan, mine: Shot | null): Take[] {
   const all = shotsFor(plan), room = all.find((x) => x.id === 'room')!, corner = all.find((x) => x.id === 'corner')!
-  const takes: Take[] = [{ name: 'the whole room', seconds: 4.6, at: (k) => ({ pos: mix(room.pos, [0.28, 1.38, 3.7], glide(k)), look: mix(room.look, [0.02, 1.02, -0.9], glide(k)), fov: room.fov, blur: 0 }) }]
+  const takes: Take[] = [{ name: 'the whole room', seconds: 4.6, at: (k) => ({ pos: mix(room.pos, [0.28, 1.38, 3.7 + DZ / 2], glide(k)), look: mix(room.look, [0.02, 1.02, -0.9 - DZ / 4], glide(k)), fov: room.fov, blur: 0 }) }]
   // From the corner the camera slides sideways, so near things pass in front of far ones.
-  const dx = corner.look[0] - corner.pos[0], dz = corner.look[2] - corner.pos[2], n = Math.hypot(dx, dz), slide = (d: number): V3 => [Math.max(-2.25, Math.min(2.25, corner.pos[0] - (dz / n) * d)), corner.pos[1] - Math.abs(d) * 0.1, corner.pos[2] + (dx / n) * d]
+  const dx = corner.look[0] - corner.pos[0], dz = corner.look[2] - corner.pos[2], n = Math.hypot(dx, dz), slide = (d: number): V3 => [Math.max(-2.25 - DX / 2, Math.min(2.25 + DX / 2, corner.pos[0] - (dz / n) * d)), corner.pos[1] - Math.abs(d) * 0.1, corner.pos[2] + (dx / n) * d]
   const way = clear(plan, slide(0.28)) && clear(plan, slide(-0.28)) ? 0.28 : clear(plan, slide(0.14)) && clear(plan, slide(-0.14)) ? 0.14 : 0
   takes.push({ name: 'the corner', seconds: 4, at: (k) => ({ pos: slide((k * 2 - 1) * way * (corner.pos[0] > 0 ? 1 : -1)), look: corner.look, fov: corner.fov - 2 * k, blur: 0 }) })
   // Up close, twice: first an arc around the best thing while the lens finds it, then a slow move in on another.
@@ -38,10 +38,10 @@ export function takesFor(plan: Plan, mine: Shot | null): Take[] {
     takes.push({ name: second.label ?? 'your view', seconds: 3.6, at: (k) => ({ pos: about(second.look, second.pos, 0, back - (back - 0.9) * k), look: second.look, fov: second.fov, blur: second.id === 'mine' ? 0 : 0.018 }) })
   }
   // The last word is the whole room again, from the corner not yet seen, drawing back until it comes to rest.
-  const side = corner.pos[0] > 0 ? -1 : 1, far: V3 = [side * 2.08, 1.62, 2.9], to: V3 = [-side * 1.0, 0.85, -1.1], near = about(to, far, 0, 0.84)
+  const side = corner.pos[0] > 0 ? -1 : 1, far: V3 = [side * (2.08 + DX / 2), 1.62, 2.9 + DZ / 2], to: V3 = [-side * (1 + DX / 4), 0.85, -1.1 - DZ / 4], near = about(to, far, 0, 0.84)
   // Not from behind a wardrobe or a desk lamp: anything tall within arm's reach of the lens sends the camera back to the middle.
   const crowded = (at: V3) => plan.pieces.some((p) => p.y + CATALOG[p.id].size[1] > 1 && Math.hypot(p.x - at[0], p.z - at[2]) < 1.5 + Math.max(CATALOG[p.id].size[0], CATALOG[p.id].size[2]) / 2 && !['pendant', 'fan', 'mirror'].includes(CATALOG[p.id].role))
-  const end = clear(plan, far) && clear(plan, near) && !crowded(far) && !crowded(near) ? { from: near, pos: far, look: to, fov: 50 } : { from: [-0.1, 1.42, 3.6] as V3, pos: [-0.3, 1.5, 4.6] as V3, look: [0, 1.05, -0.9] as V3, fov: 45 }
+  const end = clear(plan, far) && clear(plan, near) && !crowded(far) && !crowded(near) ? { from: near, pos: far, look: to, fov: 50 } : { from: [-0.1, 1.42, 3.6 + DZ / 2] as V3, pos: [-0.3, 1.5, 4.6 + DZ / 2] as V3, look: [0, 1.05, -0.9] as V3, fov: 45 }
   takes.push({ name: 'a last look', seconds: 5.2, at: (k) => ({ pos: mix(end.from, end.pos, settle(k)), look: end.look, fov: end.fov, blur: 0 }) })
   return takes
 }

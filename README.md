@@ -22,6 +22,7 @@ Built for the OpenUI "Burn The Chat" buildathon.
 - Click anything to swap it, recolour it or remove it.
 - Drag furniture where you want it.
 - Shuffle everything into a new arrangement.
+- Make the room small, medium or large, or say a size: "make it 12 by 10 feet".
 - Or just say what to change: "paint the walls terracotta".
 
 **Live a day in it.** Play the day and watch the sun cross the floor, the evening come in and the lamps switch on.
@@ -36,6 +37,7 @@ There is no chat window. The room itself **is** an OpenUI program.
 - **Every change is a change to the program.** Click, drag or type, and only the lines that changed are rewritten. Changes made by hand need no AI call.
 - **You can see it.** Open **Program** and click a line to select the thing it draws, or click a thing to find its line.
 - **It makes what it does not have.** When an object is not in the library, the AI describes it, then builds it in 3D with a second, smaller OpenUI language.
+- **Even the walls are a line.** The size of the room is the last argument of its Shell line. Change it and the walls move, the furniture is planned again, and whatever you placed by hand stays against its wall.
 - **The controls are designed too.** The sliders and the moments on the day's timeline are lines in the program, chosen for the person.
 
 The components are in `src/library.tsx`, and the language for building objects is in `src/build.ts`.

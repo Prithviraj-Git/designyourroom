@@ -1,8 +1,8 @@
 import { mergeStatements } from '@openuidev/react-lang'
-import { CATALOG, PLACES, type FinishSpec, type Surface, type Place, type PosterSpec, type Role } from './catalog'
+import { CATALOG, PLACES, sizeOf, STANDARD, type FinishSpec, type Size, type Surface, type Place, type PosterSpec, type Role } from './catalog'
 import { KIT } from './kit'
 import { isMade, madeSpec } from './made'
-import { atOf, company, followers, kindOf, type Plan, type Spot } from './move'
+import { atOf, company, followers, kindOf, reach, ROT, type Plan, type Spot } from './move'
 import { solve } from './layout'
 import { noteFor } from './shuffle'
 import type { Design, Ref } from './store'
@@ -85,14 +85,48 @@ export function writeShuffle(program: string, d: Design, places: { kind: string;
   d.posters.forEach((p, i) => { const ref = refs[`poster:${i}`]?.ref; if (p.at && has(program, ref)) lines.push(posterLine(ref, p)) })
   return mergeStatements(program, lines.join('\n'))
 }
+/** The Shell line as it stands, with some of it changed. Null when part of it has no line of its own to point at. */
+function shellLine(program: string, d: Design, o: { floor?: string; wall?: string; accent?: string; names?: string[]; size?: Size } = {}): string | null {
+  const refs = d.refs ?? {}, s = d.shell, shell = refs.shell?.ref, all = s.finishes ?? []
+  if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || (!o.names && all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref)))) return null
+  const names = o.names ?? all.map((f) => refs[`finish:${f.on}`].ref!), floor = o.floor ?? s.floor, size = sizeOf(o.size ?? s.size)
+  const args = [q(floor), q(o.wall ?? s.wall), q(o.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null', size ? `[${size.join(', ')}]` : 'null']
+  while (args.at(-1) === 'null') args.pop()
+  return `${shell} = Shell(${args.join(', ')})`
+}
+/** Moves the walls. */
+export function writeSize(program: string, d: Design, plan: Plan, size: Size): string | null {
+  const next = shellLine(program, d, { size }); return next && keepToWalls(program, mergeStatements(program, next), d, plan, size)
+}
+/** The size in a program's Shell line. It is the only list of two numbers there. */
+export const sizeIn = (program: string): Size => { const m = /=\s*Shell\([^\n]*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*\)/.exec(program); return (m && sizeOf([Number(m[1]), Number(m[2])])) || STANDARD }
+/**
+ * When walls move, what was put against one by hand goes with it, and whatever stands on that comes along. The rest stays
+ * where it was put. Lines that the same change already rewrote are left alone.
+ */
+export function keepToWalls(was: string, now: string, d: Design, plan: Plan, to: Size): string {
+  const from = d.shell.size ?? STANDARD, refs = d.refs ?? {}, r = (n: number) => Math.round(n * 100) / 100, half = (i: 0 | 1) => (to[i] - from[i]) / 2
+  if (!half(0) && !half(1)) return now
+  const same = (ref?: string): ref is string => has(was, ref) && line(was, ref) === line(now, ref)
+  const shift = (p: Plan['pieces'][number], n = 0): [number, number] => {
+    const host = n < 3 ? plan.pieces.find((o) => o !== p && followers(plan, o.key).some((f) => f.key === p.key)) : undefined; if (host) return shift(host, n + 1)
+    const ext = reach(p.id, p.rot), by = (v: number, i: 0 | 1) => (from[i] / 2 - Math.abs(v) - ext[i] < 0.35 ? Math.sign(v) * half(i) : 0)
+    // The front has no wall, so nothing is held to it.
+    return [by(p.x, 0), p.z < 0 ? by(p.z, 1) : 0]
+  }
+  const lines: string[] = []
+  for (const name of Object.keys(refs)) {
+    const ref = refs[name], copies = ref.pin && same(ref.ref) ? plan.pieces.filter((p) => `${p.zone}:${p.id}` === name).sort((a, b) => a.key.localeCompare(b.key)) : []; if (!copies.length) continue
+    lines.push(pieceLine(ref.ref!, copies[0].id, { ...ref, pin: atOf(copies.map((p) => { const [x, z] = shift(p); return { x: p.x + x, y: p.y, z: p.z + z, rot: p.rot } }), copies[0].id) }))
+  }
+  for (const p of plan.posters) { const ref = refs[p.key.replace('-', ':')]?.ref; if (p.at && same(ref)) lines.push(posterLine(ref, p, p.rot === ROT.back ? [r(p.x), r(p.y), r(p.z - half(1))] : [r(p.x + Math.sign(p.x) * half(0)), r(p.y), r(p.z)])) }
+  return lines.length ? mergeStatements(now, lines.join('\n')) : now
+}
 /** Covers one surface, or takes its covering off. The Shell line lists every Finish, so both lines are written together. */
 export function writeFinish(program: string, d: Design, on: Surface, finish: FinishSpec | null, paint: { floor?: string; wall?: string; accent?: string } = {}): string | null {
-  const refs = d.refs ?? {}, s = d.shell, shell = refs.shell?.ref, all = (s.finishes ?? []).filter((f) => f.on !== on)
-  if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref))) return null
-  const mine = has(program, refs[`finish:${on}`]?.ref) ? refs[`finish:${on}`].ref! : `finish_${on}`, names = [...all.map((f) => refs[`finish:${f.on}`].ref!), ...(finish ? [mine] : [])], floor = paint.floor ?? s.floor
-  const args = [q(floor), q(paint.wall ?? s.wall), q(paint.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null']
-  while (args.at(-1) === 'null') args.pop()
-  return mergeStatements(program, [`${shell} = Shell(${args.join(', ')})`, ...(finish ? [`${mine} = ${call('Finish', [finish.on, finish.kind, finish.name, finish.colors, finish.brief, finish.repeat, finish.look, finish.seen || null])}`] : [])].join('\n'))
+  const refs = d.refs ?? {}, all = (d.shell.finishes ?? []).filter((f) => f.on !== on); if (all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref))) return null
+  const mine = has(program, refs[`finish:${on}`]?.ref) ? refs[`finish:${on}`].ref! : `finish_${on}`, shell = shellLine(program, d, { ...paint, names: [...all.map((f) => refs[`finish:${f.on}`].ref!), ...(finish ? [mine] : [])] }); if (!shell) return null
+  return mergeStatements(program, [shell, ...(finish ? [`${mine} = ${call('Finish', [finish.on, finish.kind, finish.name, finish.colors, finish.brief, finish.repeat, finish.look, finish.seen || null])}`] : [])].join('\n'))
 }
 /** Where everything stands, for the AI. */
 export function describe(plan: Plan, refs: Record<string, Ref>): string {

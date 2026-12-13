@@ -70,6 +70,10 @@ form.busy::after { content: ''; position: absolute; left: 0; bottom: 0; width: 3
 main.dark .mine h2, main.dark .mine .rooms span { color: var(--paper); text-shadow: 0 1px 8px rgba(20, 14, 8, .6) }
 .shelf { position: fixed; z-index: 4; top: calc(var(--gap) + 48px); right: var(--gap); max-width: min(468px, calc(100vw - 2 * var(--gap))); max-height: calc(100vh - var(--bar) - 2 * var(--gap) - 60px); overflow-y: auto; padding: 14px; border-radius: var(--r2); background: var(--paper); box-shadow: var(--lift); pointer-events: auto; animation: in .25s var(--ease) both }
 .shelf .rooms { flex-wrap: wrap; gap: 14px 12px }
+.sizes { width: 336px } .sizes div { display: flex; gap: 6px } .sizes p { margin: 11px 2px 0; font-size: 13px; line-height: 1.4; color: var(--soft) }
+.sizes button { flex: 1; display: grid; justify-items: center; padding: 10px 4px 9px; border-radius: var(--r1) } .sizes button:hover { background: var(--well) }
+.sizes button span { display: grid; place-items: center; height: 74px; margin-bottom: 5px } .sizes i { border: 2px solid var(--soft); border-radius: 3px } .sizes b { font-size: 14px; font-weight: 620 } .sizes small { font-size: 12.5px; line-height: 1.4; color: var(--soft) }
+.sizes [aria-pressed=true], .sizes [aria-pressed=true]:hover { background: var(--ink); color: var(--paper) } .sizes [aria-pressed=true] small { color: inherit; opacity: .8 } .sizes [aria-pressed=true] i { border-color: currentColor }
 /* the program, speaking for itself: the line being written, or the lines a change just rewrote */
 .wire { display: flex; align-items: baseline; gap: 9px; width: fit-content; max-width: 100%; margin: -2px auto 8px; padding: 4px 11px 5px; border-radius: var(--r1); background: rgba(247, 242, 233, .94); font-size: 12.5px; color: var(--soft); animation: wire 7s var(--ease) both }
 .wire.live { animation: in .3s var(--ease) both } .wire:hover { background: #fffdf9; color: var(--ink) }

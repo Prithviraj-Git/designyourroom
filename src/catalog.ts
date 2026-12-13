@@ -158,7 +158,32 @@ export type ZoneSpec = { kind: (typeof KINDS)[number]; name: string; place: Plac
 export const artSize = (p: { format: Format; cols?: number }): [number, number] => (p.format === 'gallery' ? [galleryWidth(p.cols), GALLERY_SIZE[1]] : ART[p.format])
 export type PosterSpec = { cols?: number; seen?: boolean; brief?: string; at?: number[]; format: Format; title: string; style: (typeof POSTERS)[number]; colors: string[]; zone: (typeof KINDS)[number] }
 export type TileSpec = { name: string; center: (typeof TILE_CENTERS)[number]; corner: (typeof TILE_CORNERS)[number]; line: (typeof TILE_LINES)[number]; colors: string[] }
-export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View }
+export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View; size?: Size }
 export type MomentSpec = { time: number; label: string }
 export type DialSpec = { effect: (typeof EFFECTS)[number]; label: string; low: string; high: string; value: number }
 export const ROOM = { W: 4.8, D: 4.4, H: 2.7, window: { z: -0.15, w: 1.9, sill: 0.85, top: 2.3 }, door: { z: 1.45, w: 0.9, h: 2.08 } }
+
+/** Width from the window wall to the door wall, and depth from the back wall to the front, in metres. */
+export type Size = [number, number]
+export const STANDARD: Size = [4.8, 4.4], SIZES: [string, Size][] = [['Small', [4, 3.8]], ['Medium', STANDARD], ['Large', [6, 5.2]]]
+export const LEAST: Size = [3.6, 3.4], MOST: Size = [6.4, 5.6]
+/** A size from a Shell line. Nothing usable means the standard room, which is what every room was before sizes existed. */
+export const sizeOf = (v: unknown): Size | undefined => {
+  if (!Array.isArray(v) || v.length !== 2 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return undefined
+  const s = v.map((n, i) => Math.round(Math.min(MOST[i], Math.max(LEAST[i], n)) * 100) / 100) as Size; return s[0] === STANDARD[0] && s[1] === STANDARD[1] ? undefined : s
+}
+/** The room goes on behind whoever is looking, and closes with a wall, so there is space to step back. Nothing is furnished there. */
+export const BEHIND = 2.6
+/**
+ * The room that is open now. There is only ever one, and everything that measures it (the planner, dragging, the camera,
+ * the walls) reads these, so they always agree. DX and DZ are how much wider and deeper it is than the standard room.
+ */
+export const H = ROOM.H
+export let W = ROOM.W, D = ROOM.D, END = D / 2 + 1.5 + BEHIND, DX = 0, DZ = 0
+export function sizeRoom(size: Size = STANDARD) {
+  if (W === size[0] && D === size[1]) return
+  W = size[0]; D = size[1]; DX = W - STANDARD[0]; DZ = D - STANDARD[1]; END = D / 2 + 1.5 + BEHIND; ROOM.W = W; ROOM.D = D
+  // The door keeps its distance to the front, and a deeper room gets a wider window.
+  ROOM.door.z = 1.45 + DZ / 2; ROOM.window.w = 1.9 + DZ / 2
+  SPAN.back = [W, H]; SPAN.walls = [5.9 + DZ, H]; SPAN.floor = [W, D]; SPAN.ceiling = [W, D]
+}

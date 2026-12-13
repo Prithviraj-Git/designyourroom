@@ -2,7 +2,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { drawn, ROOM, skinKey, type FinishSpec, type View } from '../catalog'
+import { drawn, skinKey, W, type FinishSpec, type View } from '../catalog'
 import { skinOf, startSkin, stillUp } from '../skins'
 import { stocked } from '../stock'
 import { getState, useStore } from '../store'
@@ -10,7 +10,6 @@ import { ramp } from '../sun'
 import VIEWS from '../views.json'
 import { live } from './live'
 
-const { W } = ROOM
 const vertex = /* glsl */ `varying vec3 vPos; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`
 // Sampled by direction, like a world environment in Blender: distant land stays distant and slides past the frame as you move.
 const fragment = /* glsl */ `

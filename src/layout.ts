@@ -1,7 +1,7 @@
 import { KIT } from './kit'
 import { hangs, isMade } from './made'
 import { BOARDS, boxOf, hits, kindOf, panelBlocked, rehome, ROT, settle, spotsOf, surfaces, type Pins } from './move'
-import { ART, CATALOG, MATTRESS, ROOM, type Place, type PosterSpec, type ZoneSpec, artSize } from './catalog'
+import { ART, CATALOG, D, DX, DZ, H, MATTRESS, ROOM, STANDARD, W, type Place, type PosterSpec, type ZoneSpec, artSize } from './catalog'
 
 /** The AI says what and roughly where. This file does the geometry: nothing overlaps, blocks the door or covers the window. */
 export type Placed = { key: string; id: string; x: number; y: number; z: number; rot: number; order: number; decor: boolean; zone: string }
@@ -11,12 +11,13 @@ type Local = { id: string; x: number; y: number; z: number; rot: number; solid: 
 type Rect = [number, number, number, number]
 type WallRect = { wall: Wall; t0: number; t1: number; y0: number; y1: number }
 
-const { W, D, H } = ROOM
-const PREF: Record<Place, [Wall, number]> = {
-  'back-left': ['back', -1.2], 'back-center': ['back', 0], 'back-right': ['back', 1.2],
-  window: ['left', ROOM.window.z], 'left-back': ['left', -1.4], 'left-front': ['left', 1.1],
-  'right-back': ['right', -1.2], 'right-front': ['right', 0.3],
-}
+/** Places are fractions of a wall, so they mean the same in a small room and a large one. */
+const wide = (v: number) => v * (W / STANDARD[0]), deep = (v: number) => v * (D / STANDARD[1])
+const prefs = (): Record<Place, [Wall, number]> => ({
+  'back-left': ['back', wide(-1.2)], 'back-center': ['back', 0], 'back-right': ['back', wide(1.2)],
+  window: ['left', ROOM.window.z], 'left-back': ['left', deep(-1.4)], 'left-front': ['left', deep(1.1)],
+  'right-back': ['right', deep(-1.2)], 'right-front': ['right', deep(0.3)],
+})
 const size = (id: string) => CATALOG[id].size
 const toWorld = (wall: Wall, t: number, x: number, z: number): [number, number] =>
   wall === 'back' ? [t + x, -D / 2 + z] : wall === 'left' ? [-W / 2 + z, t - x] : [W / 2 - z, t + x]
@@ -141,7 +142,7 @@ function automatic(zones: ZoneSpec[], posters: PosterSpec[]): Plan {
 
 const isLamp = (id: string) => /lamp|lantern/.test(id)
 function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan {
-  const posters = [...hung]
+  const posters = [...hung], PREF = prefs()
   const { zones, from } = ready(given)
   let moved = 0
   const solids: Rect[] = [[W / 2 - 0.85, W / 2, ROOM.door.z - 0.5, ROOM.door.z + 0.5]]
@@ -173,7 +174,7 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       for (const wall of ['back', 'left', 'right'] as Wall[]) {
         const half = (wall === 'back' ? W : D) / 2
         for (let t = -half; t <= half; t += 0.06) {
-          const cost = Math.abs(t - (wall === pw ? pt : shown && wall === 'back' ? (pw === 'right' ? 1.6 : -1.6) : 0)) + (wall === pw ? (shown ? 1.5 : 0) : shown && wall === 'back' ? 0 : 2)
+          const cost = Math.abs(t - (wall === pw ? pt : shown && wall === 'back' ? wide(pw === 'right' ? 1.6 : -1.6) : 0)) + (wall === pw ? (shown ? 1.5 : 0) : shown && wall === 'back' ? 0 : 2)
           if (best && cost >= best.cost) continue
           const ok = set.every((i) => {
             const [x, z] = toWorld(wall, t, i.x, i.z)
@@ -225,7 +226,7 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       let m: { x: number; z: number; rot: number; cost: number } | undefined
       for (const rot of [0, Math.PI / 2]) for (let x = -W / 2; x <= W / 2; x += 0.08) for (let z = -D / 2; z <= D / 2; z += 0.08) {
         const f = footprint(id, x, z, rot); if (f[0] < -W / 2 + 0.06 || f[1] > W / 2 - 0.06 || f[2] < -D / 2 + 0.06 || f[3] > D / 2 - 0.05) continue
-        const cost = Math.hypot(x - ax, z - az) + Math.abs(z - 1.2) * 0.2; if (m && cost >= m.cost) continue
+        const cost = Math.hypot(x - ax, z - az) + Math.abs(z - deep(1.2)) * 0.2; if (m && cost >= m.cost) continue
         if ([...solids, ...rugs].some((s) => overlap(f, s, 0.03))) continue
         m = { x, z, rot, cost }
       }
@@ -238,7 +239,7 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       // A shelf has its back to a wall, and never stands in the window.
       if (CATALOG[id].role === 'shelf' && (tall || edge > 0.14 || (x < -W / 2 + r + 0.2 && Math.abs(z - ROOM.window.z) < ROOM.window.w / 2 + 0.45))) continue
       // Something made for this person is the star of the room, so it stays out of the front left corner, where it is hardest to see.
-      const cost = edge * 5 + Math.hypot(x - ax, z - az) + (z > 1.3 ? 0.6 : 0) + (h > 0.5 ? Math.max(0, z - 0.7) * 1.8 : 0) + (CATALOG[id].role === 'shelf' && z > -D / 2 + r + 0.2 ? 1.6 : 0) + (star ? (x < -1.4 ? 1.8 : 0) : 0) + (isMade(id) || star ? Math.max(0, z - r * 0.2 + 0.3) * 1.5 + Math.max(0, -x) * (z > 0 ? 3 : 0.4) : 0)
+      const cost = edge * 5 + Math.hypot(x - ax, z - az) + (z > deep(1.3) ? 0.6 : 0) + (h > 0.5 ? Math.max(0, z - deep(0.7)) * 1.8 : 0) + (CATALOG[id].role === 'shelf' && z > -D / 2 + r + 0.2 ? 1.6 : 0) + (star ? (x < wide(-1.4) ? 1.8 : 0) : 0) + (isMade(id) || star ? Math.max(0, z - r * 0.2 + 0.3) * 1.5 + Math.max(0, -x) * (z > 0 ? 3 : 0.4) : 0)
       if (best && cost >= best.cost) continue
       if (h > 0.45 && views.some((v) => x + r > v[0] && x - r < v[1] && z + r > v[2] && z - r < v[3])) continue
       const f: Rect = [x - r, x + r, z - r, z + r]
@@ -249,6 +250,8 @@ function arrange(given: ZoneSpec[], hung: PosterSpec[], compact: boolean): Plan 
       best = { x, z, cost, rot: wallRot }
     }
     if (!best) return false
+    // With less floor than a standard room, a big plant goes by a wall or not at all: in the middle it hides the bed.
+    if (DX + DZ < 0 && id.startsWith('plant') && h > 0.5 && Math.min(best.x + W / 2, W / 2 - best.x, best.z + D / 2) - r > 0.4) return false
     solids.push([best.x - r, best.x + r, best.z - r, best.z + r])
     if (CATALOG[id].role === 'shelf') { const s = Math.sin(best.rot), c = Math.cos(best.rot), cx = best.x + s * 0.75, cz = best.z + c * 0.75; views.push([cx - 0.35, cx + 0.35, cz - 0.35, cz + 0.35]) }
     const wall: Wall | null = best.z < -D / 2 + 0.6 ? 'back' : best.x < -W / 2 + 0.6 ? 'left' : best.x > W / 2 - 0.6 ? 'right' : null
