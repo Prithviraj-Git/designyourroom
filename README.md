@@ -2,7 +2,7 @@
 
 Say what you love doing. Your room designs itself around it, in live 3D.
 
-**[Try it live](https://designyourroom.vercel.app)** · **[Watch the film](https://www.loom.com/share/443957c866ec497293da12f38fb080f2)** · **[Watch the live demo](https://www.loom.com/share/aaa3f1ebfa5b440b85a18d6752c61434)**
+**[Try it live](https://designyourroom.vercel.app)** · **[Watch the product video](https://www.loom.com/share/443957c866ec497293da12f38fb080f2)** · **[Watch the live demo](https://www.loom.com/share/aaa3f1ebfa5b440b85a18d6752c61434)**
 
 ![The home screen: an empty sunlit room asking "What's your dream room like?", with one box to type in](docs/home.jpg)
 
