@@ -300,7 +300,7 @@ export default function App() {
             : <button className="go">Design my room</button>}
         </form>
         {!started && <div className="ideas">{IDEAS.map(([label, full]) => <button key={label} onPointerEnter={() => want(guess(full))} onClick={() => void run(full)}>{label}</button>)}<button onClick={() => void run('', { surprise: true })}><b>Surprise me</b></button></div>}
-        {!started && <p className="fine">{!notice && quota} <button type="button" onClick={() => void stepIn()}>Step into a finished room</button>{import.meta.env.PROD && <><br />Your words and photos go to OpenUI’s AI, which may learn from them.</>}</p>}
+        {!started && <p className="fine">{!notice && quota} <button type="button" onClick={() => void stepIn()}>Step into a finished room</button></p>}
         {!started && rooms.length > 0 && <section className="mine"><h2>Your rooms</h2><Rooms rooms={rooms} current={null} onOpen={open} onDelete={remove} /></section>}
       </div>
     </main>
