@@ -570,9 +570,7 @@ export async function launchFilm(o: { title: string; person: string; program: st
       over: (x, t) => {
         const n = Math.max(0, turns.findLastIndex((s) => t >= s.from)), s = turns[n], into = t - s.from, show = ease(ramp(t, 0.1, 0.45)) * (1 - ease(ramp(t, T10 - 0.9, T10 - 0.5)))
         shadeBelow(x, show)
-        // The quick rooms have only their few words. The others also say what the room is called.
-        const here = t >= s.on, who = here ? n : n - 1, named = who < 0 || !others[who].quick, end = who < 0 ? turns[0].on : turns[who + 1]?.on ?? T10 + 9, began = who < 0 ? 0 : turns[who].on
-        if (named) { x.globalAlpha = show * ease(ramp(t, began + 0.12, began + 0.42)) * (1 - ease(ramp(t, end - 0.22, end))); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = CREAM; x.font = font(660, 58 * u); x.fillText(who < 0 ? 'Now, someone else.' : others[who].title, 88 * u, h - 214 * u); x.globalAlpha = 1 }
+        // Only the words being typed. Most rooms are here too briefly to read a title as well.
         box(x, { cx: w / 2, y: h - 170 * u, width: 820 * u, text: others[n].said, typed: ramp(into, s.ask * 0.06, s.ask * 0.8), a: show, t, press: ramp(into, s.ask - 0.12, s.ask + 0.12) })
       },
     })
