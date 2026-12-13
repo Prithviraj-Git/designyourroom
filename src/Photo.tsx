@@ -6,7 +6,6 @@ import { shotsFor, type Shot } from './shots'
 import { getState, setState } from './store'
 import { clockText } from './sun'
 
-const COUNT = ['', 'one', 'two', 'three', 'four', 'five']
 const FILE: Partial<Record<Shot['id'], string>> = { mine: 'my-view', above: 'isometric' }
 const FULL = { w: 3840, h: 2560, samples: 64 }, SMALL = { w: 1080, h: 720, samples: 10 }
 
@@ -41,18 +40,13 @@ export function Photo({ title, person, program, mine, onClose }: { title: string
   }, [])
   const say = (t: string) => { setSaid(t); setTimeout(() => setSaid((s) => (s === t ? '' : s)), 3600) }
   const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-room'
-  const develop = async (which: Shot[], o = FULL): Promise<Blob[]> => {
-    stop.current = new AbortController(); const out: Blob[] = []
-    for (const [i, s] of which.entries()) {
-      const name = which.length > 1 ? `picture ${i + 1} of ${which.length}` : s.name.toLowerCase()
-      setPart({ text: `Rendering ${name} in 4K`, k: i / which.length })
-      const [b] = await live.studio!.render([s], { ...o, type: 'image/png' }, (n, all) => setPart({ text: `Rendering ${name} in 4K`, k: (i + n / all) / which.length }), stop.current.signal)
-      out.push(framed ? await mount(b, title, person) : b)
-    }
-    return out
+  const develop = async (s: Shot, o = FULL): Promise<Blob> => {
+    stop.current = new AbortController(); const text = o === FULL ? 'Rendering in 4K' : 'Rendering the picture'; setPart({ text, k: 0 })
+    const [b] = await live.studio!.render([s], { ...o, type: 'image/png' }, (n, all) => setPart({ text, k: n / all }), stop.current.signal)
+    return framed ? mount(b, title, person) : b
   }
-  const take = async (which: Shot[]) => {
-    try { const all = await develop(which); all.forEach((b, i) => setTimeout(() => save(b, `${base}-${FILE[which[i].id] ?? which[i].id}.png`), i * 350)); say(which.length > 1 ? `${which.length} pictures saved` : 'Picture saved') }
+  const take = async (s: Shot) => {
+    try { save(await develop(s), `${base}-${FILE[s.id] ?? s.id}.png`); say('Picture saved') }
     catch (e) { if ((e as Error).name !== 'AbortError') say('That picture did not come out. Try again.') } finally { setPart(null) }
   }
   // A film of the room: five slow camera moves, saved as an MP4 that plays anywhere.
@@ -60,12 +54,12 @@ export function Photo({ title, person, program, mine, onClose }: { title: string
     if (!canFilm()) { say('This browser cannot make films. Chrome, Edge and Safari can.'); return }
     stop.current = new AbortController(); setRolling(true); setPart({ text: launch ? 'Setting up the launch film' : 'Setting up the film', k: 0 })
     try {
-      const b = launch ? await (await import('./trailer')).launchFilm({ title, person, program, monitor: monitor.current }, (k, scene) => setPart({ text: `Filming ${scene}`, k }), stop.current.signal) : await film({ title, person, mine, monitor: monitor.current }, (k, take, n, all) => setPart({ text: `Filming ${take} (shot ${n} of ${all})`, k }), stop.current.signal)
+      const b = import.meta.env.DEV && launch ? await (await import('./trailer')).launchFilm({ title, person, program, monitor: monitor.current }, (k, scene) => setPart({ text: `Filming ${scene}`, k }), stop.current.signal) : await film({ title, person, mine, monitor: monitor.current }, (k, take, n, all) => setPart({ text: `Filming ${take} (shot ${n} of ${all})`, k }), stop.current.signal)
       save(b, `${base}-${launch ? 'launch-film' : 'film'}.mp4`); say(launch ? 'Launch film saved' : 'Film saved')
     }
     catch (e) { if ((e as Error).name !== 'AbortError') say((e as Error).message === 'no-film' ? 'This browser cannot make films. Chrome, Edge and Safari can.' : 'The film did not come out. Try again.') } finally { setPart(null); setRolling(false) }
   }
-  const copyPic = () => { const job = develop([shots[at]], { w: 2400, h: 1600, samples: 32 }).then((b) => b[0]); void navigator.clipboard.write([new ClipboardItem({ 'image/png': job })]).then(() => say('Picture copied'), () => say('This browser cannot copy pictures. Save it instead.')).finally(() => setPart(null)) }
+  const copyPic = () => { const job = develop(shots[at], { w: 2400, h: 1600, samples: 32 }); void navigator.clipboard.write([new ClipboardItem({ 'image/png': job })]).then(() => say('Picture copied'), () => say('This browser cannot copy pictures. Save it instead.')).finally(() => setPart(null)) }
   const copyLink = () => { const st = getState(); if (!st.design) return; void toLink(program, st.design, st).then(({ link, left }) => navigator.clipboard.writeText(link).then(() => left)).then((left) => say(left ? `Link copied, without ${left === 1 ? 'one drawing that is' : `${left} drawings that are`} not finished or too big.` : 'Link copied. Whoever opens it gets this exact room, with no AI needed.'), () => say('The link could not be copied.')) }
   const now = shots[at]
   return (
@@ -74,6 +68,12 @@ export function Photo({ title, person, program, mine, onClose }: { title: string
       <div className={`print ${framed ? 'framed' : ''}`}>
         <div>{now && pics[now.id] ? <img src={pics[now.id]} alt={`${title}, ${now.name.toLowerCase()}${now.label ? `: ${now.label}` : ''}`} /> : <p>{failed ? 'The picture did not come out. Close this and try again.' : 'Setting up the camera'}</p>}</div>
         <canvas ref={monitor} className="monitor" width={960} height={540} hidden={!rolling} aria-hidden="true" />
+        {/* What can be done with the picture sits on the picture. */}
+        {!rolling && <div className="tools">
+          <button type="button" aria-pressed={framed} disabled={busy} onClick={() => setFramed(!framed)} aria-label="Add the room’s name under the picture" data-tip={framed ? 'Take the name off' : 'Add the name'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 8V5.500h13V8M12 5.500v13M9 18.500h6" /></svg></button>
+          <button type="button" disabled={!ready || busy} onClick={copyPic} aria-label="Copy the picture" data-tip="Copy picture"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.500" y="8.500" width="11" height="11" rx="2.500" /><path d="M15.500 8.500V7A2.500 2.500 0 0 0 13 4.500H7A2.500 2.500 0 0 0 4.500 7v6A2.500 2.500 0 0 0 7 15.500h1.500" /></svg></button>
+          <button type="button" disabled={!ready || busy} onClick={() => void take(now)} aria-label="Save the picture in 4K" data-tip="Save in 4K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v10.500M7.500 11l4.500 4.500L16.500 11M5 19.500h14" /></svg></button>
+        </div>}
         {framed && !rolling && <p className="plate"><b>{title}</b><span>{person}</span></p>}
         {part && <div className="part" role="status"><span>{part.text}</span><i><b style={{ width: `${part.k * 100}%` }} /></i><button type="button" onClick={() => stop.current?.abort()}>Stop</button></div>}
       </div>
@@ -81,14 +81,11 @@ export function Photo({ title, person, program, mine, onClose }: { title: string
         {shots.map((s, i) => <label key={s.id}><input type="radio" name="angle" checked={i === at} disabled={busy} onChange={() => setAt(i)} />{pics[s.id] ? <img src={pics[s.id]} alt="" /> : <i />}<span>{s.name}</span></label>)}
       </div>
       <footer>
-        <label className="tick"><input type="checkbox" checked={framed} disabled={busy} onChange={(e) => setFramed(e.target.checked)} />Add the room’s name</label>
         <p role="status">{said}</p>
-        <button type="button" onClick={copyLink}>Copy link</button>
-        <button type="button" disabled={!ready || busy} onClick={copyPic}>Copy picture</button>
+        {/* Minutes of work for one computer, and only of use to whoever presents the app, so it is not on the public site. */}
+        {import.meta.env.DEV && <button type="button" disabled={!ready || busy} onClick={() => void roll(true)} title="A film of about a minute and a half that shows the room being asked for, designed, changed and saved, as an MP4. It takes several minutes to make.">Launch film</button>}
         <button type="button" disabled={!ready || busy} onClick={() => void roll()} title="A 20 second film of the room, as an MP4">Save a film</button>
-        <button type="button" disabled={!ready || busy} onClick={() => void roll(true)} title="A film of about a minute and a half that shows the room being asked for, designed, changed and saved, as an MP4. It takes several minutes to make.">Save a launch film</button>
-        <button type="button" disabled={!ready || busy} onClick={() => void take(shots)}>Save all {COUNT[shots.length] ?? shots.length}</button>
-        <button type="button" className="main" disabled={!ready || busy} onClick={() => void take([now])}>Save in 4K</button>
+        <button type="button" className="main" onClick={copyLink} title="Whoever opens it gets this exact room">Copy link</button>
       </footer>
     </dialog>
   )

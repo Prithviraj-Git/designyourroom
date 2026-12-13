@@ -1,4 +1,4 @@
-import { ONLY_A_PICTURE, photoOf, complete, useLocal, type LocalModel } from './design'
+import { ONLY_A_PICTURE, photoOf, complete, trouble, useLocal, type LocalModel } from './design'
 import { cleanSvg } from '../src/clean'
 
 /** Brushes every mural can use. They are added here, so the artist only has to name them. */
@@ -74,5 +74,5 @@ export async function surface(req: Request, env: Record<string, string | undefin
     const art = cleanSvg(await new Response(await complete(system, [{ role: 'user', content: ask + look, images: image ? [image] : undefined }], { ...env, CLAUDE_MODEL: env.SURFACE_MODEL || 'opus', ...(image && env.PHOTO_MODEL ? { DESIGN_MODEL: env.PHOTO_MODEL } : {}) }, req.signal, local)).text())
     const svg = art && !/<feImage/i.test(art) && (mural ? art.replace(/<svg[^>]*>/, (tag) => tag + BRUSHES) : spread(art))
     return svg ? new Response(svg, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }) : Response.json({ error: 'bad-art' }, { status: 502 })
-  } catch (e) { console.error('surface:', (e as Error).message); return Response.json({ error: 'upstream' }, { status: 502 }) }
+  } catch (e) { return trouble('surface', e) }
 }

@@ -117,7 +117,14 @@ export async function design(req: Request, spec: LibrarySpec, env: Record<string
   try {
     const turns: Msg[] = [...(edit ? [{ role: 'user' as const, content: 'Design my room.' }, { role: 'assistant' as const, content: previous }] : []), { role: 'user', content: render ? ask : scoped + (image ? '' : nudge), images: image ? [image, ...(render ? [render] : [])] : undefined }]
     return new Response(await complete(system, turns, seeing, req.signal, local), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Design-Source': isLocal ? 'local-claude' : 'openui', ...(image && !render ? { 'X-Photo-Kind': thing ? 'object' : 'room' } : {}) } })
-  } catch (e) { console.error('design:', (e as Error).message); return Response.json({ error: 'upstream' }, { status: 502 }) }
+  } catch (e) { return trouble('design', e) }
+}
+
+/** Why the AI could not answer, in one word. `busy` is OpenUI saying its own limit is reached, `no-key` that the key or its credit is not accepted. */
+export function trouble(what: string, e: unknown) {
+  const m = (e as Error)?.message ?? String(e), n = /^gateway (\d+)/.exec(m)?.[1]; console.error(`${what}:`, m)
+  const error = n === '429' ? 'busy' : n === '401' || n === '402' || n === '403' ? 'no-key' : 'upstream'
+  return Response.json({ error }, { status: error === 'busy' ? 429 : 502 })
 }
 
 export type Msg = { role: 'user' | 'assistant'; content: string; images?: string[] }
@@ -130,9 +137,10 @@ export async function complete(system: string, turns: Msg[], env: Record<string,
     const prompt = turns.length > 1 ? `The current room:\n\n${turns[1].content}\n\nRequested change: ${turns[2].content}` : turns[0].content
     return local!(system, prompt, { model: env.CLAUDE_MODEL, signal, images: turns.at(-1)?.images })
   }
+  // Left to think as long as it likes, a model can spend two minutes before its first line, and the person is watching an empty room.
   const up = await fetch(`${BASE}/chat/completions`, {
     method: 'POST', signal, headers: { Authorization: `Bearer ${env.THESYS_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: env.DESIGN_MODEL || 'google/gemini-4-neon-free', stream: true, messages: [{ role: 'system', content: system }, ...turns.map((m) => (m.images?.length ? { role: m.role, content: [...m.images.map((url) => ({ type: 'image_url', image_url: { url } })), { type: 'text', text: m.content }] } : { role: m.role, content: m.content }))] }),
+    body: JSON.stringify({ model: env.DESIGN_MODEL || 'google/gemini-3.6-flash-free', reasoning_effort: env.DESIGN_EFFORT || 'low', stream: true, messages: [{ role: 'system', content: system }, ...turns.map((m) => (m.images?.length ? { role: m.role, content: [...m.images.map((url) => ({ type: 'image_url', image_url: { url } })), { type: 'text', text: m.content }] } : { role: m.role, content: m.content }))] }),
   })
   if (!up.ok || !up.body) throw new Error(`gateway ${up.status} ${(await up.text()).slice(0, 400)}`)
   const dec = new TextDecoder(), enc = new TextEncoder(); let buf = ''

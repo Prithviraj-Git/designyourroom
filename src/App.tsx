@@ -8,7 +8,7 @@ import { isMade, start } from './made'
 import { lookAt } from './seen'
 import { photoIn, shrink } from './attach'
 import { PickCard } from './PickCard'
-import { canTurn, describe, mend, writeDrop, paintable, writeFinish, writeMove, writePiece, writePoster, writeShuffle, writeTitle } from './pick'
+import { canTurn, describe, inner, writeDrop, paintable, writeFinish, writeMove, writePiece, writePoster, writeShuffle, writeTitle } from './pick'
 import { nudge, turned, type Spot } from './move'
 import { live } from './scene/live'
 import { shotsFor, type Shot } from './shots'
@@ -19,6 +19,7 @@ import { changedLines, Code, linesOf } from './Code'
 import { keep, loadRooms, newId, saveRooms, unkeep, type Kept, type Saved } from './keep'
 import { Rooms, setPicture } from './Rooms'
 import { Photo } from './Photo'
+import { refused, roomsLeft, sorry } from './sorry'
 import { filesOf, fill, guess, HOME, onLoading, sceneBusy, share, SHELL, want } from './stock'
 
 const scene = import('./scene/Scene'), Scene = lazy(() => scene)
@@ -30,6 +31,7 @@ const IDEAS: [string, string][] = [['I game till 3 am', 'I game till 3 am on a b
 const HINTS = ['I paint, keep too many plants and nap after lunch', 'A reading corner, a record player and warm lamps', 'I code all day and play the guitar at night', 'Somewhere calm that feels like the hills']
 // The tip about clicking is for people who have never done it, so it goes for good after the first time.
 const TIP = 'design-my-room-tip', seenTip = () => { try { return !!localStorage.getItem(TIP) } catch { return false } }, sawTip = () => { try { localStorage.setItem(TIP, '1') } catch { /* private window */ } }
+const STUDIO = { file: 'studio', said: 'A travel photographer who edits late among plants, cameras and warm wood.' }
 type Source = 'ai' | 'sample' | null
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Every room made here is kept. The one that was open comes straight back; the others wait on the first screen and behind "My rooms".
@@ -89,10 +91,10 @@ export default function App() {
     const nextId = (getState().design?.id ?? Date.now()) + (edit ? 0 : 1)
     const begin = () => { if (!edit) setState({ design: { id: nextId, title: '', shell: { floor: 'oak', wall: 'chalk', accent: 'chalk', time: 8.5, view: 'mountains' }, zones: [], posters: [], dials: [] } }) }
     let out = '', first = false
-    const timer = setTimeout(() => { if (!first) ctl.abort('slow') }, photo ? 80000 : 25000)
+    const timer = setTimeout(() => { if (!first) ctl.abort('slow') }, photo ? 80000 : 45000)
     try {
       const r = await fetch('/api/design', { method: 'POST', signal: ctl.signal, body: JSON.stringify({ request, previous, surprise: o.surprise, where: edit && live.plan ? describe(live.plan, getState().design?.refs ?? {}) : undefined, focus: pick?.ref ? { ref: pick.ref, label: pick.label, on: pick.on } : undefined, image: photo ?? undefined }) })
-      if (!r.ok || !r.body || !r.headers.get('content-type')?.startsWith('text/plain')) throw new Error((await r.json().catch(() => ({}))).error ?? 'offline')
+      if (!r.ok || !r.body || !r.headers.get('content-type')?.startsWith('text/plain')) throw await refused(r)
       const rd = r.body.pipeThrough(new TextDecoderStream()).getReader()
       for (;;) {
         const { done, value } = await rd.read(); if (done || !mine()) break
@@ -106,15 +108,17 @@ export default function App() {
       if (photo && r.headers.get('x-photo-kind') === 'room') void compare(photo, ctl)
     } catch (e) {
       if (!mine()) return
-      const why = (e as Error)?.message
+      const why = (e as Error)?.message, sayWhy = () => setNotice(sorry(e, { edit, photo: !!photo }))
       // A sample room would have nothing to do with their photo, so nothing is changed and they get the photo back.
-      if (photo && !first) { lookAt(null); setShot(photo); setText(request); if (request) wishes.current.pop(); setNotice(why === 'no-key' ? 'Photos need the AI. Add an OpenUI key first.' : 'The AI could not look at that photo. Try again, or describe it in words.'); return }
+      if (photo && !first) { lookAt(null); setShot(photo); setText(request); if (request) wishes.current.pop(); sayWhy(); return }
       // A designed room is never traded for a sample. Without the AI it stays, and everything done by hand still works.
-      if (edit && source !== 'sample') { if (request) wishes.current.pop(); setText(request); setNotice(`${why === 'no-key' ? 'The AI is not connected here' : 'The AI is not answering'}, so the room stays as it is. You can still click anything to swap, move or recolour it.`); return }
+      if (edit && source !== 'sample') { if (request) wishes.current.pop(); setText(request); sayWhy(); return }
+      // On the public site nobody is given a room that is not theirs. They are back on the first screen, with their words and the reason.
+      if (import.meta.env.PROD && !edit && !first) { wishes.current = []; setState({ design: null }); setProgram(''); setSource(null); setText(request); sayWhy(); return }
       if (first && !edit && out.length > 400) { setNotice('The design was cut short. This is everything that arrived.') }
       else {
         setSource('sample')
-        setNotice(why === 'no-key' ? 'Sample room. Add an OpenUI key to let the AI design it.' : 'The AI is not answering, so this is a sample room.')
+        setNotice(why === 'slow' || e === 'slow' ? 'The AI took too long, so this is a sample room.' : 'The AI is not answering, so this is a sample room. “Run it on your computer” in the README shows how to connect one.')
         const full = o.surprise ? SAMPLES[(sample.current = (sample.current + 1) % SAMPLES.length)] : compose(wishes.current.join('. '), wishes.current)
         // Remember who a sample room was for, so a later change builds on that person.
         if (o.surprise) wishes.current = [(full.match(/^root = Room\("[^"]*", "[^"]*", \[([^\]]*)\]/)?.[1] ?? '').replaceAll('"', '')]
@@ -151,7 +155,16 @@ export default function App() {
   const put = (open = true) => { if (filming.current) return; const id = (rid.current ??= newId()), was = kept.current.find((r) => r.id === id), s = snapshot(), same = was && was.program === s.program; kept.current = [{ ...s, id, title: /^root\s*=\s*Room\("((?:[^"\\]|\\.)*)"/m.exec(program)?.[1] ?? '', at: same ? was.at : Date.now() }, ...kept.current.filter((r) => r.id !== id)].sort((a, b) => b.at - a.at).slice(0, 30); saveRooms({ rooms: kept.current, open: open ? id : null }); setRooms(kept.current) }
   /** A small picture of the open room for its card, from the same angle every time. */
   const picture = () => { const id = rid.current; if (filming.current || !id || !live.plan?.pieces.length || getState().shooting) return; const url = live.studio?.snap(shotsFor(live.plan)[0], 480, 300); if (url) { setPicture(id, url); void keep(`thumb:${id}`, url) } }
-  const open = (r: Kept) => { if (busy) return; setShelf(false); if (r.id === rid.current) return; if (program) { picture(); put() } want(need(r), true); resume(r) }
+  const open = (r: Kept) => { if (busy) return; setShelf(false); if (r.id === rid.current) return; setText(''); setShot(null); if (program) { picture(); put() } want(need(r), true); resume(r) }
+  /** Opens a finished room, everything included, with no AI: one after another, starting with the one from the film. */
+  const tour = useRef(0), stepIn = async () => {
+    if (busy) return
+    const { REEL, bring } = await import('./reel'), all = [STUDIO, ...REEL.filter((r) => !r.quick).reverse()], next = all[tour.current++ % all.length], g = await bring(next.file)
+    if (!g) { setNotice('That room could not be opened. Try again.'); return }
+    const had = kept.current.find((r) => r.program === g.program), s = { program: g.program, view: g.view }
+    setText(''); setShot(null); want(need(s), true); setVeil({ title: g.title, files: need(s) })
+    resume(had ?? { program: g.program, past: [], wishes: [next.said], time: g.time, view: g.view, dials: g.dials, gift: true }, `Designed for: “${next.said}” Click anything to change it.`)
+  }
   const remove = (r: Kept) => { kept.current = kept.current.filter((x) => x.id !== r.id); void unkeep(`thumb:${r.id}`); if (r.id === rid.current) restart(false); else { saveRooms({ rooms: kept.current, open: rid.current }); setRooms(kept.current) } }
   const resume = (s: Saved & { id?: string }, from?: string) => { rid.current = s.id ?? null; lookAt(null); freshRoom(); setState({ design: null, dials: {}, focus: null, gift: !!s.gift, resume: { time: s.time, view: s.view as never, dials: s.dials } }); wishes.current = s.wishes; setPast(s.past); setSource(s.sample ? 'sample' : 'ai'); setNotice(from ?? ''); setProgram(s.program) }
   // Keep the room whenever it settles, and once more when the page is left, so the hour and the sliders come back too.
@@ -234,6 +247,8 @@ export default function App() {
   // What the program is doing, in its own words: the line being written, or the lines a change just rewrote.
   const all = linesOf(program), hit = all.filter((l) => changed.names.includes(l.name)), first = hit.find((l) => /^(Piece|Made|Finish|Poster|Tile)$/.test(l.type)) ?? hit[0]
   const caption = busy ? (wire ? { key: 'live', label: editing ? 'Patch' : `Line ${all.length}`, line: wire } : null) : first ? { key: `c${changed.n}`, label: changed.names.length === 1 ? '1 line changed' : `${changed.names.length} lines changed`, line: first.text } : null
+  // The public site shares one AI between everyone, so it says up front how much each visitor gets.
+  const spare = import.meta.env.PROD && !started ? roomsLeft() : null, quota = !import.meta.env.PROD ? 'Just looking?' : spare === 0 ? 'You have designed your two rooms.' : spare === 1 ? 'You can design one more room here.' : 'You can design two rooms here.'
   const [tick, setTick] = useState(0), hint = HINTS[tick % HINTS.length]
   useEffect(() => { if (started) return; const t = setInterval(() => setTick((n) => n + 1), 3400); return () => clearInterval(t) }, [started])
 
@@ -285,6 +300,7 @@ export default function App() {
             : <button className="go">Design my room</button>}
         </form>
         {!started && <div className="ideas">{IDEAS.map(([label, full]) => <button key={label} onPointerEnter={() => want(guess(full))} onClick={() => void run(full)}>{label}</button>)}<button onClick={() => void run('', { surprise: true })}><b>Surprise me</b></button></div>}
+        {!started && <p className="fine">{!notice && quota} <button type="button" onClick={() => void stepIn()}>Step into a finished room</button>{import.meta.env.PROD && <><br />Your words and photos go to OpenUI’s AI, which may learn from them.</>}</p>}
         {!started && rooms.length > 0 && <section className="mine"><h2>Your rooms</h2><Rooms rooms={rooms} current={null} onOpen={open} onDelete={remove} /></section>}
       </div>
     </main>
@@ -294,4 +310,4 @@ export default function App() {
 function Cover({ title, k }: { title: string; k: number }) {
   return <div className="cover" role="status"><p className="pitch">Opening</p><h1>{title || 'Your room'}</h1><i style={{ '--k': k } as React.CSSProperties} /></div>
 }
-const strip = (s: string) => mend(s.replace(/^\s*```[\w-]*\n?/, '').replace(/\n?```\s*$/, ''))
+const strip = inner

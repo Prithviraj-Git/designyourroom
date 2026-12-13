@@ -35,6 +35,15 @@ const q = JSON.stringify
 export const mend = (text: string) => text
   .replace(/(= Poster\("(?:[^"\\]|\\.)*", "[a-z]+", )(\[)/g, '$1"moon", $2')
   .replace(/(= Piece\("[a-z_0-9]+", "(?:[^"\\]|\\.)*", )null, ("#[0-9a-fA-F]{3,8}"\))/g, '$1$2')
+/**
+ * The program inside an answer. OpenUI wraps it in marker lines and a code fence, and sometimes sends it a second time with its
+ * mistakes corrected. The last copy that is whole is the right one; until then, the first one is shown as it arrives.
+ */
+export function inner(answer: string) {
+  const copies = answer.split(/\]\]>openui:content.*$/m), whole = /\]\]>openui:end/.test(answer), last = copies.length - 1
+  const text = copies.length < 3 || whole ? copies[last] : copies[last - 1]
+  return mend(text.replace(/^(\]\]>|```).*$\n?/gm, '').replace(/^\s*\n/, '').trimEnd())
+}
 const line = (program: string, ref: string) => program.split('\n').find((l) => new RegExp(`^\\s*${ref}\\s*=`).test(l))
 const has = (program: string, ref?: string): ref is string => !!ref && !!line(program, ref)
 /** Arguments go by position, so a skipped one in the middle is written as null and the empty tail is left off. */

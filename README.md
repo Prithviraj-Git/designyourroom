@@ -38,14 +38,43 @@ There is no chat window. The room itself **is** an OpenUI program.
 
 The components are in `src/library.tsx`, and the language for building objects is in `src/build.ts`.
 
-## Run it
+## Run it on your computer
 
-1. `npm install`
-2. Pick the AI:
-   - **OpenUI's gateway:** run `npx @openuidev/cli@latest generate-api-key`. It writes `THESYS_API_KEY` to `.env`.
-   - **Claude Code:** if it is signed in on your computer, there is nothing to set up.
-   - **Neither:** you get labelled sample rooms.
-3. `npm run dev`, then open http://localhost:5188
+You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+```bash
+git clone https://github.com/Prithviraj-Git/designyourroom.git
+cd designyourroom
+npm install
+```
+
+Then choose who designs the rooms.
+
+### With your Claude subscription (no API key)
+
+If you pay for Claude, the app can use that plan through [Claude Code](https://claude.com/claude-code).
+
+1. Install Claude Code: `npm install -g @anthropic-ai/claude-code`
+2. Run `claude` once and sign in with your Claude account. Then close it.
+3. Run `npm run dev` and open http://localhost:5188
+
+There is nothing else to set up: without a `.env` file, the app finds Claude Code by itself. Each room counts towards your plan's usage. This works only on your own computer, never on a public site.
+
+### With an OpenUI key (free to start)
+
+1. Create a key at [console.thesys.dev/keys](https://console.thesys.dev/keys), under **Backend credentials**.
+2. Run `cp .env.example .env`, then paste the key after `THESYS_API_KEY=` in `.env`.
+3. Run `npm run dev` and open http://localhost:5188
+
+The free models allow about 100 calls a day, and a room takes 5 to 10.
+
+**Have both?** The OpenUI key is used. To use your Claude subscription instead, set `DESIGN_PROVIDER=claude` in `.env`.
+
+**Have neither?** The app still runs, with labelled sample rooms.
+
+## Put it online
+
+Import the repository in [Vercel](https://vercel.com/new), add `THESYS_API_KEY` as an environment variable, and deploy. The key stays on the server. Each visitor can design two rooms, and there is a limit for the whole day. Both can be changed, see `.env.example`.
 
 ## Credits
 

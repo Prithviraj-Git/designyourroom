@@ -8,3 +8,4 @@ exports
 .claude
 .DS_Store
 *.log
+.vercel

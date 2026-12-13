@@ -1,5 +1,5 @@
 import type { LocalModel } from './design'
-import { complete, ONLY_A_PICTURE, photoOf, useLocal } from './design'
+import { complete, ONLY_A_PICTURE, photoOf, trouble, useLocal } from './design'
 import { OPENINGS, SHEET } from '../src/gallery'
 import { bare, cleanSvg, wordless } from '../src/clean'
 
@@ -57,5 +57,5 @@ export async function poster(req: Request, env: Record<string, string | undefine
     const text = cleanSvg(await new Response(stream).text()), svg = text && (art || b.gallery) ? bare(text) : text
     if (!svg) return Response.json({ error: 'bad-art' }, { status: 502 })
     return new Response(svg, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
-  } catch (e) { console.error('poster:', (e as Error).message); return Response.json({ error: 'upstream' }, { status: 502 }) }
+  } catch (e) { return trouble('poster', e) }
 }

@@ -1,6 +1,6 @@
 import { generateSystemPrompt } from '@openuidev/lang-core'
 import { batcher, builder } from '../src/build'
-import { complete, ONLY_A_PICTURE, photoOf, useLocal, type LocalModel } from './design'
+import { complete, ONLY_A_PICTURE, photoOf, trouble, useLocal, type LocalModel } from './design'
 import { cleanSvg } from '../src/clean'
 
 const BUILDER = [
@@ -45,7 +45,7 @@ export async function make(req: Request, env: Record<string, string | undefined>
     const list = b.things.slice(0, 5).map((t) => ({ name: String(t?.name ?? '').slice(0, 60), brief: String(t?.brief ?? '').slice(0, 400), size: [0, 1, 2].map((i) => Math.min(1, Math.max(0.01, Number(t?.size?.[i]) || 0.15))) })).filter((t) => t.name && t.brief)
     if (!list.length) return Response.json({ error: 'empty' }, { status: 400 })
     try { return new Response(await complete(generateSystemPrompt({ library: batcher.toSpec(), promptOptions: { additionalRules: SMALL } }), [{ role: 'user', content: list.map((t, i) => `${i + 1}. ${t.name}, ${t.size.map((n) => n.toFixed(2)).join(' x ')} (width x height x depth): ${t.brief}`).join('\n') }], { ...env, CLAUDE_MODEL: env.MAKE_MODEL || 'opus' }, req.signal, local), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }) }
-    catch (e) { console.error('make:', (e as Error).message); return Response.json({ error: 'upstream' }, { status: 502 }) }
+    catch (e) { return trouble('make', e) }
   }
   const name = String(b.name ?? '').slice(0, 60), brief = String(b.brief ?? '').slice(0, 600), stands = String(b.stands ?? 'floor').replace(/\W/g, '').slice(0, 12), before = String(b.before ?? '').slice(0, 14000)
   const size = [0, 1, 2].map((i) => { const n = Number(b.size?.[i]); return Number.isFinite(n) ? Math.min(3, Math.max(0.01, n)) : 0.5 })
@@ -60,5 +60,5 @@ export async function make(req: Request, env: Record<string, string | undefined>
     if (!rug) return new Response(stream, { headers })
     const svg = cleanSvg(await new Response(stream).text())
     return svg ? new Response(svg, { headers }) : Response.json({ error: 'bad-art' }, { status: 502 })
-  } catch (e) { console.error('make:', (e as Error).message); return Response.json({ error: 'upstream' }, { status: 502 }) }
+  } catch (e) { return trouble('make', e) }
 }
