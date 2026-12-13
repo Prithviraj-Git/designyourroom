@@ -26,9 +26,9 @@ Built for the OpenUI "Burn The Chat" buildathon.
 - Make the room small, medium or large, or say a size: "make it 12 by 10 feet".
 - Or just say what to change: "paint the walls terracotta".
 
-**Start from your own room.** Add a photo and the app measures it: where things stand, where the window is, where you stood and how the light was. It builds that room, then shows it next to your photo with a slider between the two. Your photo is kept only in your browser.
+**Start from your own room.** Add a photo of it, and the app rebuilds it in 3D and lets you compare the two with a slider.
 
-**Reimagine it.** Keep your furniture and try another layout, or keep the layout and pick one of nine styles, from Japandi to Indian heritage. Hold the new room next to the old one with the slider, and go back to how it was whenever you like. In a new style the AI rewrites the OpenUI program, and the app writes every place, the size of the room and its window back as they were.
+**Reimagine it.** Keep your furniture and try a new layout, or keep the layout and try one of nine styles, from Japandi to Indian heritage.
 
 **Live a day in it.** Play the day and watch the sun cross the floor, the evening come in and the lamps switch on.
 
