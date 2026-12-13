@@ -1,0 +1,128 @@
+import { mergeStatements } from '@openuidev/react-lang'
+import { CATALOG, PLACES, type FinishSpec, type Surface, type Place, type PosterSpec, type Role } from './catalog'
+import { KIT } from './kit'
+import { isMade, madeSpec } from './made'
+import { atOf, company, followers, kindOf, type Plan, type Spot } from './move'
+import { solve } from './layout'
+import { noteFor } from './shuffle'
+import type { Design, Ref } from './store'
+
+/*
+ * Every object in the room is one named OpenUI statement. Picking an object means picking that line, so a swap,
+ * a new colour or a removal is a one-line patch, made here at once without asking the AI.
+ */
+export type Picked = { key: string; kind: 'piece' | 'poster' | 'surface'; on?: Surface; finish?: FinishSpec; format?: PosterSpec['format']; item?: string; zone: string; label: string; why?: string; color?: string; ref?: string; parent?: string; pin?: number[]; shows?: string; at: [number, number, number]; size: [number, number, number]; rot: number }
+export const ALIKE: Partial<Record<Role, number>> = { bed: 1, desk: 1, deskchair: 1, lounge: 1, media: 1, shelf: 1, rug: 1, floorlamp: 1, side: 1, tabletop: 1, floor: 1 }
+const PLAIN = new Set(['armchair_modern', 'armchair_chinese', 'rocking_chair', 'sofa_two', 'daybed_vintage', 'chair_dining', 'nightstand_classic', 'sidetable_round', 'sidetable_tall', 'stool_carved', 'console_classic', 'dresser_vintage', 'bookshelf_worn', 'cabinet_vintage', 'ottoman', 'stool_wooden', 'table_small', 'coffeetable_modern', 'planter_box', 'chest_treasure', 'clock_grandfather', 'chandelier', 'pendant_industrial', 'pendant_caged', 'desklamp_arm', 'lamp_pipe', 'lantern', 'tv_retro', 'cassette_player', 'clock_mantel', 'bust_marble', 'cat_statue', 'elephant_wooden', 'bowl_wooden', 'basket_tall', 'vase_brass', 'vase_antique', 'clock_station', 'mirror_ornate', 'dartboard', 'tv_modern', 'monitor_wide', 'piano_digital', 'ceiling_fan', 'plant_small', 'mirror_arch', 'console', 'books_classic', 'dumbbells', 'pendant_globe', 'chair_gaming', 'chair_mesh'])
+export const paintable = (id?: string) => !!id && !PLAIN.has(id) && !isMade(id) && !KIT[id]
+/** Turning means something for furniture. A screen faces its chair, and a ceiling light looks the same from every side. */
+export const canTurn = (id: string) => { const k = kindOf(id), r = CATALOG[id].role; return k !== 'wall' && k !== 'ceiling' && r !== 'screen' && r !== 'cushions' }
+export const PAINTS: [string, string][] = [['Cream', '#e6dac3'], ['Terracotta', '#b5553a'], ['Ochre', '#c8933a'], ['Forest', '#34503f'], ['Navy', '#2b3a5c'], ['Plum', '#5b3a52'], ['Charcoal', '#35332f']]
+
+export function swapsFor(id: string) {
+  const role = CATALOG[id].role; if (!ALIKE[role]) return []
+  if (isMade(id) && (role === 'floor' || role === 'tabletop')) return [] // a basket is no stand-in for a guitar
+  const plant = id.startsWith('plant')
+  return Object.keys(CATALOG).filter((k) => k !== id && !isMade(k) && CATALOG[k].role === role && k.startsWith('plant') === plant).map((k) => ({ k, far: Math.abs(CATALOG[k].size[0] - CATALOG[id].size[0]) + Math.abs(CATALOG[k].size[1] - CATALOG[id].size[1]) })).sort((a, b) => (role === 'tabletop' || role === 'floor' ? a.far - b.far : 0)).slice(0, 4).map((s) => s.k)
+}
+
+const q = JSON.stringify
+/**
+ * Two slips the designer makes now and then, each of which would otherwise cost the room a thing:
+ * a Poster written without its style, and a Piece whose colour is written one place too far.
+ * Both are put right as the text arrives, so the program on screen is always a correct one.
+ */
+export const mend = (text: string) => text
+  .replace(/(= Poster\("(?:[^"\\]|\\.)*", "[a-z]+", )(\[)/g, '$1"moon", $2')
+  .replace(/(= Piece\("[a-z_0-9]+", "(?:[^"\\]|\\.)*", )null, ("#[0-9a-fA-F]{3,8}"\))/g, '$1$2')
+const line = (program: string, ref: string) => program.split('\n').find((l) => new RegExp(`^\\s*${ref}\\s*=`).test(l))
+const has = (program: string, ref?: string): ref is string => !!ref && !!line(program, ref)
+/** Arguments go by position, so a skipped one in the middle is written as null and the empty tail is left off. */
+const call = (name: string, args: unknown[]) => { const a = [...args]; while (a.length && a.at(-1) == null) a.pop(); return `${name}(${a.map((v) => (v == null ? 'null' : q(v))).join(', ')})` }
+const pieceLine = (ref: string, id: string, o: { why?: string; color?: string; pin?: number[]; shows?: string }) => {
+  const m = madeSpec(id)
+  return `${ref} = ${m ? m.stands === 'tabletop' ? call('Small', [m.name, m.size, m.brief, o.why ?? '', o.pin, m.seen || null]) : call('Made', [m.name, m.stands, m.size, m.brief, o.why ?? '', o.pin, m.seen || null, m.up]) : call('Piece', [id, o.why ?? '', o.color, o.pin, o.shows])}`
+}
+const posterLine = (ref: string, p: PosterSpec, at?: number[]) => `${ref} = ${call('Poster', [p.title, p.format, p.style, p.colors, p.zone, p.brief, at, p.seen || null])}`
+export const writePiece = (program: string, p: Picked, item: string, why: string | undefined, color?: string) =>
+  has(program, p.ref) ? mergeStatements(program, pieceLine(p.ref, item, { why, color, pin: p.pin, shows: item === p.item ? p.shows : undefined })) : null
+export const writePoster = (program: string, p: Picked, spec: PosterSpec) => (has(program, p.ref) ? mergeStatements(program, posterLine(p.ref, spec, spec.at)) : null)
+
+/** Writes where something now stands. Whatever came along with it, such as its chair, is written too. */
+export function writeMove(program: string, plan: Plan, refs: Record<string, Ref>, key: string, to: Spot): string | null {
+  const art = plan.posters.find((p) => p.key === key), r = (n: number) => Math.round(n * 100) / 100
+  // Moving one poster out of a row must not make the others close ranks, so all of them keep their spots.
+  if (art) {
+    if (!has(program, refs[key.replace('-', ':')]?.ref)) return null
+    return mergeStatements(program, plan.posters.flatMap((p) => { const ref = refs[p.key.replace('-', ':')]?.ref, s = p.key === key ? to : p; return has(program, ref) ? [posterLine(ref, p, [r(s.x), r(s.y), r(s.z)])] : [] }).join('\n'))
+  }
+  const me = plan.pieces.find((p) => p.key === key); if (!me) return null
+  const moved = new Map<string, Spot>([[key, to]])
+  // Things standing on it follow by themselves, unless they have a spot of their own to update.
+  for (const [k, s] of company(plan, key, to)) { const f = plan.pieces.find((p) => p.key === k)!; if (f.y < 0.03 || refs[`${f.zone}:${f.id}`]?.pin) moved.set(k, s) }
+  const lines: string[] = []
+  for (const name of new Set([...moved.keys()].map((k) => plan.pieces.find((p) => p.key === k)!).map((p) => `${p.zone}:${p.id}`))) {
+    const same = plan.pieces.filter((p) => `${p.zone}:${p.id}` === name).sort((a, b) => a.key.localeCompare(b.key)), ref = refs[name]
+    if (!has(program, ref?.ref)) { if (same.some((p) => p.key === key)) return null; continue }
+    lines.push(pieceLine(ref.ref!, same[0].id, { ...ref, pin: atOf(same.map((p) => moved.get(p.key) ?? p), same[0].id) }))
+  }
+  return mergeStatements(program, lines.join('\n'))
+}
+/** Gives each area its new place. Spots set by hand are let go, because the whole room is being rearranged. */
+export function writeShuffle(program: string, d: Design, places: { kind: string; place: Place }[]): string | null {
+  const refs = d.refs ?? {}, lines: string[] = [], text = new RegExp(`"(?:${PLACES.join('|')})"\\s*,\\s*"(?:[^"\\\\]|\\\\.)*"`)
+  for (const { kind, place } of places) { const ref = refs[`zone:${kind}`]?.ref, old = ref && line(program, ref); if (!old || !text.test(old)) return null; lines.push(old.trim().replace(text, () => `${q(place)}, ${q(noteFor(place))}`)) }
+  for (const z of d.zones) for (const id of z.pieces) { const r = refs[`${z.kind}:${id}`]; if (r?.pin && has(program, r.ref)) lines.push(pieceLine(r.ref, id, { ...r, pin: undefined })) }
+  d.posters.forEach((p, i) => { const ref = refs[`poster:${i}`]?.ref; if (p.at && has(program, ref)) lines.push(posterLine(ref, p)) })
+  return mergeStatements(program, lines.join('\n'))
+}
+/** Covers one surface, or takes its covering off. The Shell line lists every Finish, so both lines are written together. */
+export function writeFinish(program: string, d: Design, on: Surface, finish: FinishSpec | null, paint: { floor?: string; wall?: string; accent?: string } = {}): string | null {
+  const refs = d.refs ?? {}, s = d.shell, shell = refs.shell?.ref, all = (s.finishes ?? []).filter((f) => f.on !== on)
+  if (!has(program, shell) || (s.tile && !has(program, refs.tile?.ref)) || all.some((f) => !has(program, refs[`finish:${f.on}`]?.ref))) return null
+  const mine = has(program, refs[`finish:${on}`]?.ref) ? refs[`finish:${on}`].ref! : `finish_${on}`, names = [...all.map((f) => refs[`finish:${f.on}`].ref!), ...(finish ? [mine] : [])], floor = paint.floor ?? s.floor
+  const args = [q(floor), q(paint.wall ?? s.wall), q(paint.accent ?? s.accent), q(s.time), q(s.view), floor === 'tile' && s.tile ? refs.tile.ref! : 'null', names.length ? `[${names.join(', ')}]` : 'null', s.light ? q(s.light) : 'null', s.trim && s.trim !== 'plain' ? q(s.trim) : 'null']
+  while (args.at(-1) === 'null') args.pop()
+  return mergeStatements(program, [`${shell} = Shell(${args.join(', ')})`, ...(finish ? [`${mine} = ${call('Finish', [finish.on, finish.kind, finish.name, finish.colors, finish.brief, finish.repeat, finish.look, finish.seen || null])}`] : [])].join('\n'))
+}
+/** Where everything stands, for the AI. */
+export function describe(plan: Plan, refs: Record<string, Ref>): string {
+  const n = (v: number) => v.toFixed(2)
+  return [...plan.pieces.filter((p) => p.y < 0.05 || CATALOG[p.id].role === 'mirror').map((p) => [refs[`${p.zone}:${p.id}`]?.ref, atOf([p], p.id).join(', ')]), ...plan.posters.map((p) => [refs[p.key.replace('-', ':')]?.ref, [p.x, p.y, p.z].map(n).join(', ')])].filter(([r]) => r).map(([r, at]) => `${r} [${at}]`).join('; ')
+}
+/** Takes something out and leaves the rest where it is. The planner would otherwise spread into the space, so whatever it wants to move keeps its spot in its own line. */
+export function writeDrop(program: string, d: Design, plan: Plan, p: Picked): string | null {
+  const next = dropPicked(program, p), refs = d.refs ?? {}; if (!next || p.kind !== 'piece' || !p.item) return next
+  const pins = Object.fromEntries(Object.entries(refs).filter(([, r]) => r.pin).map(([k, r]) => [k, r.pin])), gone = `${p.zone}:${p.item}`; delete pins[gone]
+  const zones = d.zones.map((z) => (z.kind === p.zone ? { ...z, pieces: z.pieces.filter((id) => id !== p.item) } : z)); let after = solve(zones, d.posters, pins)
+  // What stood on the thing that left has to find a new place anyway.
+  const loose = new Set(plan.pieces.filter((o) => `${o.zone}:${o.id}` === gone).flatMap((o) => followers(plan, o.key).map((f) => f.key)))
+  const copies = (name: string) => plan.pieces.filter((o) => `${o.zone}:${o.id}` === name).sort((a, b) => a.key.localeCompare(b.key))
+  const was = new Map(plan.pieces.map((o) => [o.key, o])), names = new Set<string>(), lines: string[] = []
+  // Holding one thing can nudge the next, so this repeats until nothing moves.
+  for (let n = 0, more = -1; n < 5 && names.size > more; n++) {
+    more = names.size
+    for (const o of after.pieces) { const w = was.get(o.key); if (w && !loose.has(o.key) && CATALOG[o.id].role !== 'cushions' && Math.hypot(w.x - o.x, w.y - o.y, w.z - o.z) > 0.02) names.add(`${o.zone}:${o.id}`) }
+    for (const w of plan.pieces) { const name = `${w.zone}:${w.id}`; if (name !== gone && !loose.has(w.key) && CATALOG[w.id].role !== 'cushions' && !after.pieces.some((o) => `${o.zone}:${o.id}` === name)) names.add(name) }
+    if (names.size === more) break
+    for (const name of names) pins[name] = atOf(copies(name), copies(name)[0].id)
+    after = solve(zones, d.posters, pins)
+  }
+  for (const name of names) { const same = copies(name), ref = refs[name]; if (has(next, ref?.ref)) lines.push(pieceLine(ref.ref!, same[0].id, { ...ref, pin: atOf(same, same[0].id) })) }
+  if (after.posters.some((o) => { const w = plan.posters.find((q) => q.key === o.key); return w && Math.hypot(w.x - o.x, w.y - o.y, w.z - o.z) > 0.02 })) { const r = (n: number) => Math.round(n * 100) / 100; plan.posters.forEach((o) => { const ref = refs[o.key.replace('-', ':')]?.ref; if (has(next, ref)) lines.push(posterLine(ref!, o, [r(o.x), r(o.y), r(o.z)])) }) }
+  return lines.length ? mergeStatements(next, lines.join('\n')) : next
+}
+/** Takes the object's name out of its parent's list. */
+export function dropPicked(program: string, p: Picked): string | null {
+  const parent = p.parent && line(program, p.parent); if (!parent || !p.ref) return null
+  let hit = false
+  const next = parent.replace(/\[([^[\]]*)\]/g, (all, inner: string) => { const names = inner.split(',').map((n) => n.trim()); if (!names.includes(p.ref!)) return all; hit = true; return `[${names.filter((n) => n && n !== p.ref).join(', ')}]` })
+  return hit ? mergeStatements(program, next.trim()) : null
+}
+
+/** The person's own name for the room: only the first argument of the root statement changes. */
+export function writeTitle(program: string, title: string): string | null {
+  const t = title.replace(/\s+/g, ' ').trim().slice(0, 40); let found = false
+  const next = program.replace(/^(\s*root\s*=\s*Room\(\s*)"(?:[^"\\]|\\.)*"/m, (_, head: string) => { found = true; return head + JSON.stringify(t) })
+  return found && t && next !== program ? next : null
+}

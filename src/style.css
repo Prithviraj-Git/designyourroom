@@ -1,0 +1,221 @@
+:root {
+  --ink: #221c17; --soft: #655a50; --paper: #f7f2e9; --well: #ebe3d5; --line: rgba(34, 28, 23, .13); --live: #b0452a;
+  --bar: 52px; --gap: 20px; --ease: cubic-bezier(.2, .8, .2, 1);
+  --r0: 7px; --r1: 10px; --r2: 14px; --r3: 20px; --lift: 0 0 0 1px rgba(34, 28, 23, .05), 0 8px 28px rgba(40, 26, 12, .16);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light; font-family: 'Bricolage Grotesque', system-ui, sans-serif; color: var(--ink);
+}
+* { box-sizing: border-box; margin: 0 }
+/* Corners curve the way they do on a Mac: a squircle, which eases into the edge. It needs a larger radius to look as round. Dots and swatches stay circles. */
+@supports (corner-shape: squircle) {
+  :root { --r0: 11px; --r1: 16px; --r2: 22px; --r3: 32px }
+  *, ::before, ::after, ::backdrop { corner-shape: squircle }
+  .shot button, .status .on::before, .mark::after, .paints button, .paints .any { corner-shape: round }
+}
+html, body, #root { height: 100%; overflow: hidden; background: var(--paper) }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0 }
+svg { display: block; width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+/* One focus style everywhere, for the keyboard. The ask bar shows its own, on the whole bar. */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+main { position: fixed; inset: 0 }
+.stage { position: fixed; inset: 0 0 var(--bar) }
+.stage canvas { touch-action: none; opacity: 0; transition: opacity .7s var(--ease) } .stage.up canvas { opacity: 1 }
+/* A room on its way: plain paper, its name, and how much of it is here. */
+.cover[hidden] { display: none } .cover:not([hidden]) { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; background: var(--paper); padding: var(--gap); transition: opacity .5s, display .5s allow-discrete }
+.cover .pitch { margin-bottom: 10px; color: var(--soft) !important } .cover h1 { color: var(--ink) !important; margin-bottom: 22px }
+.cover i { width: 180px; height: 3px; border-radius: 2px; background: var(--well); overflow: hidden } .cover i::before { content: ''; display: block; height: 100%; border-radius: 2px; background: var(--ink); transform-origin: left; scale: max(.04, var(--k, 0)) 1; transition: scale .3s var(--ease) }
+
+/* ask ------------------------------------------------------------------- */
+.ask { position: fixed; z-index: 3; left: 50%; bottom: calc(var(--bar) + 30vh); translate: -50% 0; width: min(660px, calc(100vw - 2 * var(--gap))); transition: bottom .7s var(--ease), width .7s var(--ease) }
+main.on .ask { bottom: calc(var(--bar) + var(--gap)); width: min(520px, calc(100vw - 2 * var(--gap))) } main.near .ask { width: min(580px, calc(100vw - 2 * var(--gap))) }
+.pitch { text-align: center; font-size: 14px; font-weight: 620; letter-spacing: .02em; color: var(--soft); margin-bottom: 12px; transition: color .8s } main.dark:not(.on) .pitch { color: #dccfbd }
+h1 { font-size: clamp(32px, 4.4vw, 58px); line-height: 1.02; letter-spacing: -.035em; font-weight: 650; text-align: center; text-wrap: balance; margin-bottom: 10px; transition: color .8s }
+main.dark:not(.on) h1 { color: #f7f0e4 }
+form { display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--r3); background: var(--paper); box-shadow: 0 0 0 1px rgba(34, 28, 23, .06), 0 10px 34px rgba(40, 26, 12, .2); transition: background .2s, box-shadow .2s; cursor: text }
+form:has(input:focus) { background: #fffdf9; box-shadow: 0 0 0 2px var(--ink), 0 14px 40px rgba(40, 26, 12, .26) }
+form.live { box-shadow: 0 0 0 2px var(--live), 0 14px 40px rgba(40, 26, 12, .26) }
+form input { flex: 1; min-width: 0; height: 48px; padding: 0 8px 0 16px; border: 0; background: none; font-size: 17px; text-overflow: ellipsis }
+form input:focus-visible { outline: none }
+form input::placeholder { color: var(--soft); opacity: 1 }
+.icon, .go { flex: none; height: 48px; border-radius: var(--r2); display: grid; place-items: center; transition: background .2s, color .2s }
+.icon { width: 42px } .icon:hover { background: var(--well) } .icon:disabled { opacity: .4; cursor: default; background: none }
+/* A photo waiting to be sent with the words. */
+.shot { position: relative; flex: none; margin-left: 4px } .shot img { display: block; width: 40px; height: 40px; border-radius: var(--r1); object-fit: cover; box-shadow: 0 0 0 1px var(--line) }
+.shot button { position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 16px; text-align: center } .shot + input { padding-left: 10px }
+main.over form { background: #fffdf9; box-shadow: 0 0 0 2px var(--ink), 0 14px 40px rgba(40, 26, 12, .26) } .live .icon { background: var(--live); color: #fff }
+.go { padding: 0 20px; background: var(--ink); color: var(--paper); font-weight: 620; white-space: nowrap } .go:hover { background: #3a3029 }
+.go.round { width: 48px; padding: 0 } .go.round svg { stroke-width: 2.2 } .go.idle { background: var(--well); color: var(--ink) }
+.status { min-height: 32px; margin-bottom: 8px; display: flex; justify-content: center; font-size: 14px; line-height: 1.35 }
+.status span { background: var(--ink); color: var(--paper); border-radius: var(--r1); padding: 6px 12px; text-align: center; animation: in .3s var(--ease) both }
+.status .on { display: flex; align-items: center; gap: 9px } .status .on::before { content: ''; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(247, 242, 233, .28); border-top-color: #ffc43d; animation: spin .8s linear infinite }
+@keyframes spin { to { rotate: 1turn } }
+form { position: relative; overflow: hidden } form.busy { cursor: default }
+form.busy::after { content: ''; position: absolute; left: 0; bottom: 0; width: 34%; height: 3px; border-radius: 3px; background: #ffc43d; animation: run 1.25s cubic-bezier(.5, 0, .5, 1) infinite alternate }
+@keyframes run { from { left: -8% } to { left: 74% } }
+.ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px }
+.ideas button { height: 30px; padding: 0 11px; border-radius: var(--r1); background: rgba(247, 242, 233, .8); backdrop-filter: blur(14px); font-size: 13px } .ideas button:hover { background: #fffdf9 } .ideas b { font-weight: 660 }
+/* the rooms this person has made: a row under the first screen, and a panel behind "My rooms" */
+.rooms { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none } .rooms li { position: relative; flex: none; width: 132px }
+.rooms .open { display: block; width: 100%; text-align: left; border-radius: var(--r1) } .rooms img, .rooms .open i { display: block; width: 132px; height: 82px; object-fit: cover; border-radius: var(--r1); background: var(--well); box-shadow: 0 0 0 1px rgba(34, 28, 23, .08), 0 4px 14px rgba(40, 26, 12, .16); transition: box-shadow .2s, translate .2s var(--ease) }
+.rooms .open:hover img, .rooms .open:hover i { translate: 0 -2px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px rgba(34, 28, 23, .4), 0 8px 20px rgba(40, 26, 12, .2) } .rooms .here img, .rooms .here .open i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink) }
+.rooms span { display: block; margin-top: 7px; font-size: 12.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.rooms .del { position: absolute; top: 5px; right: 5px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: rgba(34, 28, 23, .78); color: var(--paper); font-size: 14px; line-height: 20px; text-align: center; opacity: 0; transition: opacity .15s } .rooms li:hover .del, .rooms .del:focus-visible, .rooms .del.sure { opacity: 1 } .rooms .del.sure { background: var(--live); font-size: 12px; font-weight: 650 }
+@media (hover: none) { .rooms .del { opacity: 1 } }
+.mine { position: absolute; top: calc(100% + 26px); left: 50%; translate: -50% 0; width: max-content; max-width: min(900px, calc(100vw - 2 * var(--gap))); animation: in .4s var(--ease) both }
+.mine h2 { margin: 0 0 9px 2px; font-size: 12.5px; font-weight: 620; color: var(--soft) } .mine .rooms { overflow-x: auto; padding: 4px 4px 8px; margin: -4px; scrollbar-width: thin }
+.mine .rooms span { color: var(--ink); text-shadow: 0 0 8px rgba(247, 242, 233, .9) }
+main.dark .mine h2, main.dark .mine .rooms span { color: var(--paper); text-shadow: 0 1px 8px rgba(20, 14, 8, .6) }
+.shelf { position: fixed; z-index: 4; top: calc(var(--gap) + 48px); right: var(--gap); max-width: min(468px, calc(100vw - 2 * var(--gap))); max-height: calc(100vh - var(--bar) - 2 * var(--gap) - 60px); overflow-y: auto; padding: 14px; border-radius: var(--r2); background: var(--paper); box-shadow: var(--lift); pointer-events: auto; animation: in .25s var(--ease) both }
+.shelf .rooms { flex-wrap: wrap; gap: 14px 12px }
+/* the program, speaking for itself: the line being written, or the lines a change just rewrote */
+.wire { display: flex; align-items: baseline; gap: 9px; width: fit-content; max-width: 100%; margin: -2px auto 8px; padding: 4px 11px 5px; border-radius: var(--r1); background: rgba(247, 242, 233, .94); font-size: 12.5px; color: var(--soft); animation: wire 7s var(--ease) both }
+.wire.live { animation: in .3s var(--ease) both } .wire:hover { background: #fffdf9; color: var(--ink) }
+.wire b { flex: none; font-weight: 640; color: var(--ink) } .wire code { min-width: 0; font: 11.5px/1.5 ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+@keyframes wire { 0% { opacity: 0; transform: translateY(6px) } 5%, 84% { opacity: 1; transform: none } 100% { opacity: 0; visibility: hidden } }
+
+/* the day --------------------------------------------------------------- */
+.day { position: fixed; z-index: 2; inset: auto 0 0; height: var(--bar); padding: 0 var(--gap); background: var(--paper); display: grid; grid-template-columns: 32px 236px 1fr auto; align-items: center; gap: 12px; pointer-events: auto }
+.play { width: 32px; height: 32px; border-radius: var(--r1); display: grid; place-items: center } .play:hover { background: var(--well) } .play svg { fill: currentColor; stroke: none; width: 20px }
+.now { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap } .now b { flex: none; min-width: 66px; font-size: 15px; font-weight: 660; letter-spacing: -.01em; font-variant-numeric: tabular-nums } .now span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; color: var(--soft) }
+.track { position: relative; height: 32px; margin: 0 8px }
+.track::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #26304f 3%, #8d7bb0 8%, #f2b48a 11.5%, #f7e2bd 18%, #a9cfec 30%, #a9cfec 55%, #f6dca6 64%, #f0954e 72%, #8a6aa5 77%, #26304f 84%) }
+.track input { appearance: none; position: absolute; z-index: 1; left: -9px; width: calc(100% + 18px); top: 4px; height: 24px; margin: 0; background: none; cursor: pointer }
+.track input::-webkit-slider-runnable-track { height: 24px; background: none } .track input::-moz-range-track { height: 24px; background: none }
+.track input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin: 3px 0; border-radius: 50%; border: 2.5px solid #fffdf9; background: var(--disc, #ffc43d); box-shadow: 0 0 0 1.5px var(--ink); cursor: grab; transition: background .6s }
+.track input::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #fffdf9; background: var(--disc, #ffc43d); box-shadow: 0 0 0 1.5px var(--ink) }
+.track input.low { --disc: #f2803a } .track input.night { --disc: #c3cfea }
+.track input:active::-webkit-slider-thumb { cursor: grabbing }
+.track input:focus-visible { outline: none } .track input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); outline-offset: 3px }
+.mark { position: absolute; z-index: 2; top: 4px; width: 20px; height: 24px; translate: -50% 0; border-radius: var(--r0) }
+/* The handle sits on this dot, so the dot steps aside and the handle can be dragged. */
+.mark.here { pointer-events: none }
+.mark::after { content: ''; position: absolute; left: 6px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: #fffdf9; box-shadow: inset 0 0 0 1.8px var(--ink); transition: scale .2s } .mark:hover::after { scale: 1.3 } .mark.here::after { opacity: 0 }
+.mark span { position: absolute; bottom: 34px; left: 50%; translate: -50% 0; width: max-content; padding: 6px 10px; border-radius: var(--r1); background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1.2; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s }
+.mark.start span { left: 0; translate: 0 0 } .mark.end span { left: auto; right: 0; translate: 0 0 } .mark:hover span, .mark:focus-visible span { opacity: 1; visibility: visible }
+.outdoors { display: flex; align-items: center; gap: 3px; height: 32px; padding: 0 4px 0 5px; border-radius: var(--r1); color: var(--soft) } .outdoors:hover, .day:has(.views:popover-open) .outdoors { background: var(--well); color: var(--ink) }
+.outdoors img, .outdoors i { display: block; width: 30px; height: 22px; object-fit: cover; border-radius: var(--r0) } .outdoors svg { width: 17px }
+.views { position: fixed; inset: auto var(--gap) calc(var(--bar) + 8px) auto; gap: 10px; padding: 12px 12px 10px; border: 0; border-radius: var(--r2); background: var(--paper); color: var(--ink); box-shadow: 0 8px 30px rgba(34, 28, 23, .22) } .views:popover-open { display: block; animation: in .25s var(--ease) both } .views .real { display: flex; gap: 10px }
+.views .more { margin: 12px 0 0; padding-top: 9px; border-top: 1px solid rgba(34, 28, 23, .1); font-size: 11.5px; color: var(--soft); text-align: center }
+.views label { position: relative; cursor: pointer; text-align: center; font-size: 12.5px; line-height: 1; color: var(--soft) }
+.views img, .views .swatch { display: block; width: 64px; height: 46px; object-fit: cover; border-radius: var(--r1); margin-bottom: 7px; transition: box-shadow .2s }
+.views label:hover img { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px rgba(34, 28, 23, .35) }
+.views input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.views :checked + img, .views :checked + .swatch { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink) } .views :checked ~ span { color: var(--ink); font-weight: 660 }
+.views :focus-visible + img, .views :focus-visible + .swatch { outline: 2px solid var(--ink); outline-offset: 5px }
+
+/* the room -------------------------------------------------------------- */
+.about, .side, .again { position: fixed; z-index: 2; pointer-events: auto; animation: in .6s var(--ease) both }
+.about, .side { background: var(--paper); box-shadow: var(--lift) } .side { border-radius: var(--r3); bottom: calc(var(--bar) + var(--gap)) }
+/* Folded, the card is only the room's name. It opens downwards, so the name stays under the pointer. */
+.about { left: var(--gap); top: var(--gap); max-width: 272px; border-radius: var(--r2); max-height: calc(100vh - var(--bar) - 2 * var(--gap)); overflow: auto; scrollbar-width: none } .about.open { width: 272px; border-radius: var(--r3) }
+@keyframes in { from { opacity: 0; transform: translateY(8px) } }
+h2 { font-size: 25px; line-height: 1.05; letter-spacing: -.03em; font-weight: 680 }
+.about h2 { font-size: 15px; letter-spacing: -.01em; font-weight: 660 } .about h2 button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 0 14px; text-align: left; letter-spacing: inherit; font-weight: inherit }
+.about h2 button::after { content: ''; flex: none; width: 6px; height: 6px; margin-bottom: 3px; border: solid var(--soft); border-width: 0 1.7px 1.7px 0; rotate: 45deg; transition: rotate .25s } .about.open h2 button::after { rotate: -135deg; margin-bottom: -3px } .about:not(.open):hover { background: var(--well) } .about h2 button:focus-visible { outline-offset: -3px; border-radius: var(--r2) }
+.about.open h2 { font-size: 21px; letter-spacing: -.03em; display: flex; align-items: flex-start } .about.open h2 > button:first-child { flex: 1; min-width: 0 }
+.about h2 .rename { flex: none; width: 30px; min-height: 0; height: 30px; margin: 9px 10px 0 -6px; padding: 0; display: grid; place-items: center; border-radius: var(--r0); color: var(--soft) } .about h2 .rename::after { content: none } .about h2 .rename:hover { background: var(--well); color: var(--ink) } .about h2 .rename svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+.about h2 .naming { flex: 1; min-width: 0; margin: 9px 12px 1px; padding: 3px 6px; border: 0; border-radius: var(--r0); background: var(--well); color: var(--ink); font: inherit; letter-spacing: inherit; outline: 2px solid var(--ink); outline-offset: 0 } .about.open h2 button { padding: 12px 16px 4px } #about { padding: 0 16px 10px }
+.about p { font-size: 14px; line-height: 1.4; color: var(--soft) }
+.about h3 { margin-top: 12px; font-size: 13px; font-weight: 620 } .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px }
+.tags button { font-size: 13.5px; height: 30px; padding: 0 8px 0 11px; border-radius: var(--r1); background: var(--well) } .tags button:hover { background: #dfd5c3 } .tags [aria-pressed=true], .tags [aria-pressed=true]:hover { background: var(--ink); color: var(--paper) } .tags i { font-style: normal; margin-left: 6px; opacity: .6 }
+.without { margin-top: 10px } .without button { width: 100%; padding: 9px 12px; border-radius: var(--r1); background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 600; line-height: 1.25 } .without button:hover { background: #3a3029 } .without button:disabled { opacity: .5; cursor: default } .about .without p { margin-top: 6px; font-size: 13px }
+.why { margin-top: 12px } .why summary, .zone summary { cursor: pointer; list-style: none } .why summary::-webkit-details-marker { display: none }
+.why > summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 14px; font-weight: 620 }
+.why > summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 4px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; rotate: 45deg; transition: rotate .25s } .why[open] > summary::after { rotate: -135deg; margin-bottom: -4px }
+.tile { display: flex; align-items: center; gap: 11px; margin: 6px 0 8px; font-size: 14px; font-weight: 600 } .tile i { display: flex; flex: none; width: 40px; height: 40px; border-radius: var(--r0); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(34, 28, 23, .12) } .tile i b { flex: 1 } button.tile { text-align: left } button.tile:hover span { text-decoration: underline; text-underline-offset: 3px }
+.surfaces { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px } .surfaces button { padding: 4px 10px; border-radius: var(--r1); background: var(--well); font-size: 13.5px } .surfaces button:hover { background: var(--ink); color: var(--paper) }
+.tile canvas { width: 40px; height: 40px; border-radius: 4px }
+.zone { border-top: 1px solid var(--line); padding: 9px 0 } .zone summary { font-size: 14px; line-height: 1.35 } .zone summary b { display: block; font-weight: 640 } .zone summary span { color: var(--soft); font-size: 13.5px }
+.zone ul { list-style: none; padding: 7px 0 2px; font-size: 13px; line-height: 1.35; color: var(--soft); display: grid; gap: 1px } .zone li button { display: block; text-align: left; padding: 4px 8px; margin: 0 -8px; width: calc(100% + 16px); border-radius: var(--r0) } .zone li button:hover { background: var(--well) } .zone li b { font-weight: 600; color: var(--ink) }
+.about .credit { font-size: 12.5px; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 10px } .credit a { color: inherit }
+.side { right: var(--gap); width: 248px; padding: 12px 16px 8px }
+.dials { display: grid; gap: 5px }
+.dial { display: grid; grid-template-columns: auto 1fr auto; column-gap: 9px; align-items: center; font-size: 12.5px; color: var(--soft) }
+.dial-name { grid-column: 1 / -1; font-size: 13px; font-weight: 640; color: var(--ink) } .dial-low, .dial-high { white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis }
+.again { top: var(--gap); right: var(--gap); display: flex; border-radius: var(--r2); background: var(--paper); padding: 3px; box-shadow: var(--lift) }
+.again hr { width: 1px; height: 18px; border: 0; background: var(--line); margin: 0 3px; align-self: center } .again [aria-pressed=true], .again [aria-pressed=true]:hover { background: var(--ink); color: var(--paper) }
+.again button { position: relative; display: grid; place-items: center; width: 36px; height: 34px; border-radius: var(--r1) } .again button:hover { background: var(--well) } .again svg { width: 19px }
+.again .new { display: flex; align-items: center; gap: 5px; width: auto; padding: 0 12px 0 8px; font-size: 13.5px; font-weight: 600; white-space: nowrap } .again .new svg { width: 17px }
+/* Each icon says its name when pointed at or reached with the keyboard. */
+.again [data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 9px); left: 50%; translate: -50% 0; width: max-content; padding: 6px 10px; border-radius: var(--r1); background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; line-height: 1.2; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s }
+.again .new::after { left: auto; right: 0; translate: 0 0 } .again [data-tip]:focus-visible::after { opacity: 1; visibility: visible } @media (hover: hover) { .again [data-tip]:hover::after { opacity: 1; visibility: visible } }
+
+/* one object, picked --------------------------------------------------- */
+main.near .about, main.near .side:not(.pick), main.coded .about { display: none }
+.side.pick { width: 288px; padding: 14px 16px 12px } .pick { padding: 14px 16px 12px; max-height: calc(100vh - var(--bar) - 2 * var(--gap) - 62px); overflow: auto; scrollbar-width: none } .pick h2 { font-size: 21px } .pick p { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--soft) }
+.pick header { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: start } .pick header p { grid-column: 1 / -1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden } .pick header .x { margin: -4px -6px 0 0 }
+.x { flex: none; width: 30px; height: 30px; border-radius: var(--r1); display: grid; place-items: center } .x:hover { background: var(--well) } .x svg { width: 18px }
+.acts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line) }
+.acts button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px 0 8px; border-radius: var(--r1); background: var(--well); font-size: 14px; font-weight: 600 } .acts svg { width: 17px } .acts button:not(:disabled):hover { background: var(--ink); color: var(--paper) }
+.acts .drop { margin: 0 0 0 auto; padding: 0 11px 0 8px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--live) } .acts .drop:not(:disabled):hover { background: var(--live); color: #fff; text-decoration: none; box-shadow: none }
+.pick footer { margin-top: 11px; display: grid; gap: 7px } .pick footer p { margin: 0; font-size: 12.5px }
+.line { justify-self: start; display: flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 9px 0 7px; border-radius: var(--r0); box-shadow: inset 0 0 0 1px var(--line); color: var(--soft) } .line svg { flex: none; width: 14px } .line code { font: 11.5px ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .line:hover { background: var(--well); color: var(--ink) }
+.pick h3 { font-size: 13px; font-weight: 620; color: var(--soft); margin-bottom: 6px; flex-basis: 100% }
+.swaps { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 5px } .swaps button { min-height: 32px; padding: 4px 11px; border-radius: var(--r1); background: var(--well); font-size: 14px; text-align: left } .swaps [aria-pressed=true] { background: var(--ink); color: var(--paper) } .swaps button:hover { background: var(--ink); color: var(--paper) }
+.paints { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px } .paints h3 { margin-bottom: 1px } .paints button { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(34, 28, 23, .18) }
+.paints .none { background: linear-gradient(135deg, #fffdf9 46%, var(--live) 46% 54%, #fffdf9 54%) } .paints .any { position: relative; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; background: conic-gradient(#d9564a, #e0b13c, #6fa35a, #4a93b8, #7a5fb0, #d9564a) } .paints .any.own { outline: 2px solid var(--ink); outline-offset: 2px } .paints .any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer } .paints .any:focus-within { outline: 2px solid var(--ink); outline-offset: 2px }
+.paints [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px }
+.pick button:disabled { opacity: .45; cursor: default }
+.who { display: flex; align-items: center; flex: none; max-width: 46%; height: 36px; margin-left: 6px; padding: 0 9px 0 12px; border-radius: var(--r1); background: #ffc43d; font-size: 14.5px; font-weight: 640 } .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .who i { font-style: normal; margin-left: 7px; opacity: .65 } .who + input { padding-left: 10px }
+.name { display: block; white-space: nowrap; background: var(--ink); color: var(--paper); font-size: 13px; padding: 4px 9px; border-radius: var(--r0) }
+
+/* the program ----------------------------------------------------------- */
+.code { position: fixed; z-index: 2; left: var(--gap); top: var(--gap); bottom: calc(var(--bar) + var(--gap)); width: 420px; display: flex; flex-direction: column; overflow: hidden; background: var(--paper); border-radius: var(--r3); box-shadow: var(--lift); pointer-events: auto; animation: in .4s var(--ease) both }
+.code header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 14px 12px 12px 18px; border-bottom: 1px solid var(--line) }
+.code header p { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.4; color: var(--soft); padding-right: 8px }
+.code header button:not(.x) { height: 30px; min-width: 62px; padding: 0 11px; border-radius: var(--r1); background: var(--well); font-size: 13.5px; font-weight: 600 } .code header button:not(.x):hover { background: var(--ink); color: var(--paper) }
+.code ol { flex: 1; overflow: auto; list-style: none; padding: 8px 0 14px; counter-reset: n; font: 12px/1.6 ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; scrollbar-width: thin }
+.code li { position: relative; counter-increment: n } .code li::before { content: counter(n); position: absolute; left: 0; top: 2px; width: 30px; text-align: right; color: rgba(34, 28, 23, .34); pointer-events: none }
+.code li > * { display: block; width: 100%; padding: 2px 14px 2px 44px; text-align: left; font: inherit; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.code li b { font-weight: 600; color: var(--ink) } .code li em { font-style: normal; font-weight: 600; color: var(--live) } .code q { quotes: none; color: #6f5c3d } .code q::before, .code q::after { content: none }
+.code q i { display: inline-block; width: 9px; height: 9px; margin-right: 3px; border-radius: 2.5px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(34, 28, 23, .22) }
+.code li button:hover, .code li.over > * { background: var(--well) } .code li button:focus-visible { outline-offset: -2px }
+.code li.on > *, .code li.on button:hover { background: #ffc43d; color: var(--ink); white-space: normal; overflow-wrap: anywhere } .code li.on q { color: var(--ink) } .code li.on em { color: #7d2c17 }
+.code li.new::after { content: ''; position: absolute; left: 35px; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--live) } .code li.new:not(.on) > * { animation: fresh 2.6s ease-out both }
+@keyframes fresh { from { background: rgba(176, 69, 42, .24) } }
+.code u { display: inline-block; width: 6px; height: 12px; margin-left: 3px; vertical-align: -2px; background: var(--ink); animation: blink 1s steps(2) infinite } @keyframes blink { to { opacity: 0 } }
+/* On a narrower window the panel ends above the ask bar. On a wide one they sit side by side. */
+@media (max-width: 1380px) { .code { bottom: calc(var(--bar) + var(--gap) + 112px); width: 380px } }
+main.coded.near .ask { width: min(520px, calc(100vw - 2 * var(--gap))) }
+
+/* a picture to keep ----------------------------------------------------- */
+.photo { margin: auto; width: min(1080px, calc(100vw - 64px), calc((100vh - 250px) * 1.5 + 32px)); padding: 12px 16px 14px; border: 0; border-radius: var(--r3); background: var(--paper); color: var(--ink); box-shadow: 0 30px 90px rgba(20, 12, 6, .5); overflow: hidden }
+.photo::backdrop { background: rgba(24, 18, 13, .72) }
+.photo header { display: flex; align-items: center; justify-content: space-between; padding: 0 0 8px 2px } .photo h2 { font-size: 20px }
+.photo .print { position: relative } .photo .print > div:first-child { display: grid; place-items: center; aspect-ratio: 3 / 2; border-radius: var(--r2); overflow: hidden; background: var(--well) } .photo .print img { display: block; width: 100%; height: 100%; object-fit: cover } .photo .print > div > p { color: var(--soft); font-size: 15px }
+.photo .framed { padding: 2.4%; background: #fffdf8; border-radius: var(--r1); box-shadow: inset 0 0 0 1px var(--line) } .photo .framed > div:first-child { aspect-ratio: auto; height: auto; border-radius: var(--r0) } .photo .plate { display: flex; align-items: baseline; gap: 14px; padding-top: 1.8% } .photo .plate b { font-size: 21px; font-weight: 680; white-space: nowrap } .photo .plate span { font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.photo .monitor { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #1c1814; border-radius: var(--r2) }
+.photo .part { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r2); background: var(--ink); color: var(--paper); font-size: 14px; white-space: nowrap } .part i { width: 150px; height: 5px; border-radius: 3px; background: rgba(247, 242, 233, .22); overflow: hidden } .part i b { display: block; height: 100%; background: #ffc43d; transition: width .15s linear } .part button { height: 30px; padding: 0 12px; border-radius: var(--r1); background: rgba(247, 242, 233, .14); color: inherit; font-size: 13.5px; font-weight: 600 }
+.angles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px } .angles label { position: relative; cursor: pointer; text-align: center; font-size: 13px; color: var(--soft) } .angles input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.angles img, .angles i { display: block; width: 100%; height: 74px; object-fit: cover; border-radius: var(--r1); background: var(--well); margin-bottom: 5px } .angles label:hover img { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px rgba(34, 28, 23, .35) } .angles :checked ~ img { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink) } .angles :checked ~ span { color: var(--ink); font-weight: 660 } .angles :focus-visible ~ img { outline: 2px solid var(--ink); outline-offset: 5px }
+.photo footer { display: flex; align-items: center; gap: 8px; padding: 12px 0 0 2px } .photo footer p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.3; color: var(--soft); text-align: right; padding-right: 4px } .photo .tick { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; white-space: nowrap } .photo .tick input { width: 17px; height: 17px; accent-color: var(--ink) }
+.photo footer button { flex: none; height: 40px; padding: 0 15px; border-radius: var(--r2); background: var(--well); font-size: 14.5px; font-weight: 620 } .photo footer button:not(:disabled):hover { background: #ded4c3 } .photo footer .main { background: var(--ink); color: var(--paper) } .photo footer .main:not(:disabled):hover { background: #3a3029 } .photo button:disabled { opacity: .45; cursor: default }
+
+input[type=range] { appearance: none }
+.dial input { width: 100%; min-width: 0; height: 24px; margin: 0; background: none; cursor: grab; display: block }
+.dial input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--ink) var(--v), #d9cfbf var(--v)) }
+.dial input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fffdf9; box-shadow: 0 0 0 1.5px var(--ink), 0 1px 4px rgba(34, 28, 23, .25) }
+.dial input::-moz-range-track { height: 4px; border-radius: 4px; background: #d9cfbf } .dial input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--ink) } .dial input::-moz-range-thumb { width: 16px; height: 16px; border: 1.5px solid var(--ink); background: #fffdf9 }
+.dial input:focus-visible { outline: none } .dial input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); outline-offset: 4px }
+
+@media (max-width: 1140px) { .day { grid-template-columns: 32px 190px 1fr auto } }
+/* medium: the cards move to the top corners so the room stays open in the middle */
+@media (max-width: 1140px) {
+  .about { max-height: 55vh } .about.open { width: 250px } .side { top: calc(var(--gap) + 58px); bottom: auto; width: 250px }
+}
+/* small: the day takes two rows, the sliders become one strip */
+@media (max-width: 760px) {
+  :root { --bar: 84px; --gap: 12px }
+  .day { grid-template-columns: 32px 1fr auto; grid-template-rows: 36px 32px; align-content: center; gap: 2px 10px }
+  .track { grid-column: 1 / -1; grid-row: 2 }
+  .about { max-width: calc(100vw - 2 * var(--gap) - 260px) } .about.open { z-index: 3; max-width: none } h2 { font-size: 21px }
+  .again button { width: 40px; height: 40px }
+  .side { top: auto; bottom: calc(var(--bar) + 82px); left: var(--gap); right: var(--gap); width: auto; padding: 9px 14px 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 14px } .dials { grid-auto-flow: column; grid-auto-columns: 190px; gap: 22px } .dial { scroll-snap-align: start }
+  .pick { display: flex; align-items: center; gap: 14px } .pick h2, .pick p, .pick h3 { display: none } .swaps, .paints { margin: 0; flex-wrap: nowrap; flex: none } .swaps button { white-space: nowrap; min-height: 38px } .paints button { width: 30px; height: 30px } .drop { margin: 0; flex: none; white-space: nowrap; order: 3; min-height: 38px } .paints { padding: 5px 3px }
+  main.on:has(.side) .status:not(:empty) { position: relative; bottom: 84px }
+  .who { max-width: 36%; padding: 0 8px 0 10px; margin-left: 4px } form input { font-size: 16px; padding-left: 12px } .who + input { padding-left: 8px }
+  .ask { bottom: calc(var(--bar) + 16vh) }
+  main:not(.on) form { flex-wrap: wrap } main:not(.on) form input { flex-basis: calc(100% - 52px) } main:not(.on) .go { flex: 1 } .ideas button { font-size: 14px; padding: 0 12px }
+}
+@media (prefers-reduced-motion: reduce) { .about, .side, .again, .status span { animation: none } .ask, h1 { transition: none } }

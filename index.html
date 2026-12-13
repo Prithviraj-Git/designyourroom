@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><title>Design my room</title>
+<meta name="description" content="Say what you love doing. Your room designs itself around it." />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" />
+<!-- OpenUI's inspector is useful while building: add ?inspect to the address to show it. -->
+<link rel="stylesheet" href="/src/style.css" />
+<script>if (!location.search.includes('inspect')) globalThis[Symbol.for('openui.devtools.autoMount')] = true</script>
+</head><body><div id="root">
+<!-- The first paint, before any script: the same first screen, already able to take words. A room that is coming back or arriving as a link gets its cover instead. -->
+<main id="early"><div class="ask"><p class="pitch">Your personality, in one room</p><h1>What’s your dream room like?</h1><p class="status"></p>
+<form onsubmit="this.dataset.go = this.querySelector('input').value.trim() ? 1 : ''; return false"><input maxlength="600" autocomplete="off" enterkeyhint="go" aria-label="Describe what you love doing in your room" placeholder="I paint, keep too many plants and nap after lunch" /><button class="go">Design my room</button></form>
+<div class="ideas" style="visibility: hidden" aria-hidden="true"><button type="button" tabindex="-1">&nbsp;</button></div></div></main>
+<div class="cover" id="opening" hidden><p class="pitch">Opening</p><h1>Your room</h1><i></i></div>
+<script>(() => { let on = /[#&]room=/.test(location.hash), title = ''; try { const s = JSON.parse(localStorage.getItem('design-my-rooms')), r = s?.rooms?.find((x) => x.id === s.open); if (!on && r) { on = true; title = r.title } } catch {} if (on) { document.getElementById('early').remove(); const c = document.getElementById('opening'); c.hidden = false; if (title) c.querySelector('h1').textContent = title } })()</script>
+</div><script type="module" src="/src/main.tsx"></script></body></html>

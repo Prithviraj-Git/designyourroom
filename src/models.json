@@ -1,0 +1,862 @@
+{
+ "bed_walnut": {
+  "size": [
+   1.587,
+   1.279,
+   2.171
+  ],
+  "tris": 21196,
+  "kb": 294,
+  "source": "ABO B075X2LMTC"
+ },
+ "bed_grey": {
+  "size": [
+   1.84,
+   1.067,
+   2.368
+  ],
+  "tris": 19568,
+  "kb": 282,
+  "source": "ABO B075QFCHM9"
+ },
+ "desk_hairpin": {
+  "size": [
+   1.2,
+   0.854,
+   0.565
+  ],
+  "tris": 13482,
+  "kb": 232,
+  "source": "ABO B075Z6YS29"
+ },
+ "desk_birch": {
+  "size": [
+   1.499,
+   0.762,
+   0.813
+  ],
+  "tris": 14520,
+  "kb": 243,
+  "source": "ABO B07B7DL3GX"
+ },
+ "chair_gaming": {
+  "size": [
+   0.73,
+   1.285,
+   0.695
+  ],
+  "tris": 22000,
+  "kb": 280,
+  "source": "ABO B07NR2JW7F"
+ },
+ "chair_velvet": {
+  "size": [
+   0.641,
+   0.908,
+   0.635
+  ],
+  "tris": 21999,
+  "kb": 302,
+  "source": "ABO B082BL8QJM"
+ },
+ "chair_mesh": {
+  "size": [
+   0.739,
+   1.029,
+   0.714
+  ],
+  "tris": 21999,
+  "kb": 367,
+  "source": "ABO B0758HV5FG"
+ },
+ "armchair_linen": {
+  "size": [
+   0.741,
+   0.832,
+   0.798
+  ],
+  "tris": 17572,
+  "kb": 488,
+  "source": "ABO B082QDSXMN"
+ },
+ "tvstand_walnut": {
+  "size": [
+   1.482,
+   0.409,
+   0.366
+  ],
+  "tris": 19267,
+  "kb": 447,
+  "source": "ABO B072ZRPFJL"
+ },
+ "tvstand_oak": {
+  "size": [
+   1.499,
+   0.491,
+   0.499
+  ],
+  "tris": 9944,
+  "kb": 214,
+  "source": "ABO B075Z1NM5W"
+ },
+ "shelf_ladder": {
+  "size": [
+   0.66,
+   1.892,
+   0.382
+  ],
+  "tris": 21998,
+  "kb": 280,
+  "source": "ABO B07PSZHDNK"
+ },
+ "shelf_metal": {
+  "size": [
+   0.77,
+   1.85,
+   0.35
+  ],
+  "tris": 22000,
+  "kb": 328,
+  "source": "ABO B07QTB45S5"
+ },
+ "rug_ivory": {
+  "size": [
+   3.245,
+   0.046,
+   2.467
+  ],
+  "tris": 9472,
+  "kb": 844,
+  "source": "ABO B07B4WKQHJ"
+ },
+ "rug_lines": {
+  "size": [
+   2.465,
+   0.008,
+   1.526
+  ],
+  "tris": 3752,
+  "kb": 613,
+  "source": "ABO B07HSJXG84"
+ },
+ "floorlamp_arc": {
+  "size": [
+   0.25,
+   1.526,
+   0.431
+  ],
+  "tris": 21999,
+  "kb": 195,
+  "source": "ABO B07374SBFL"
+ },
+ "floorlamp_column": {
+  "size": [
+   0.306,
+   1.5,
+   0.305
+  ],
+  "tris": 20256,
+  "kb": 197,
+  "source": "ABO B07HK5HDPZ"
+ },
+ "nightstand_walnut": {
+  "size": [
+   0.564,
+   0.584,
+   0.441
+  ],
+  "tris": 3272,
+  "kb": 59,
+  "source": "ABO B075X3WD5T"
+ },
+ "sidetable_elm": {
+  "size": [
+   0.42,
+   0.5,
+   0.42
+  ],
+  "tris": 13642,
+  "kb": 260,
+  "source": "ABO B07VZF5L4G"
+ },
+ "desklamp_black": {
+  "size": [
+   0.187,
+   0.587,
+   0.561
+  ],
+  "tris": 21999,
+  "kb": 240,
+  "source": "ABO B075WZVRWX"
+ },
+ "dumbbells": {
+  "size": [
+   0.416,
+   0.426,
+   0.261
+  ],
+  "tris": 21999,
+  "kb": 240,
+  "source": "ABO B07G2MTKHJ"
+ },
+ "mat_grey": {
+  "size": [
+   1.884,
+   0.021,
+   0.616
+  ],
+  "tris": 10752,
+  "kb": 243,
+  "source": "ABO B01LP0VI3G"
+ },
+ "mirror_arch": {
+  "size": [
+   0.51,
+   0.77,
+   0.137
+  ],
+  "tris": 8560,
+  "kb": 128,
+  "source": "ABO B073WHKXD4"
+ },
+ "piano_stand": {
+  "size": [
+   0.7,
+   0.617,
+   0.586
+  ],
+  "tris": 15504,
+  "kb": 162,
+  "source": "ABO B07PWRJT5R"
+ },
+ "piano_bench": {
+  "size": [
+   0.6,
+   0.561,
+   0.3
+  ],
+  "tris": 21998,
+  "kb": 209,
+  "source": "ABO B07RKJCGXR"
+ },
+ "beanbag_grey": {
+  "size": [
+   0.918,
+   0.605,
+   0.913
+  ],
+  "tris": 22000,
+  "kb": 398,
+  "source": "ABO B07TN1ZSX8"
+ },
+ "plant_tall": {
+  "size": [
+   0.587,
+   1.35,
+   0.634
+  ],
+  "tris": 64238,
+  "kb": 1288,
+  "source": "Poly Haven potted_plant_01"
+ },
+ "plant_leafy": {
+  "size": [
+   0.701,
+   0.841,
+   0.657
+  ],
+  "tris": 47050,
+  "kb": 894,
+  "source": "Poly Haven potted_plant_02"
+ },
+ "plant_small": {
+  "size": [
+   0.168,
+   0.267,
+   0.185
+  ],
+  "tris": 8929,
+  "kb": 448,
+  "source": "Poly Haven potted_plant_04"
+ },
+ "console": {
+  "size": [
+   0.325,
+   0.1,
+   0.319
+  ],
+  "tris": 25782,
+  "kb": 492,
+  "source": "Poly Haven gaming_console"
+ },
+ "cushions": {
+  "size": [
+   0.94,
+   0.45,
+   0.452
+  ],
+  "tris": 6362,
+  "kb": 929,
+  "source": "Poly Haven throw_pillows_01"
+ },
+ "pendant_globe": {
+  "size": [
+   0.432,
+   0.952,
+   0.432
+  ],
+  "tris": 5602,
+  "kb": 179,
+  "source": "Poly Haven modern_ceiling_lamp_01"
+ },
+ "lounge_leather": {
+  "size": [
+   1.009,
+   1.169,
+   1.19
+  ],
+  "tris": 6148,
+  "kb": 331,
+  "source": "Poly Haven mid_century_lounge_chair"
+ },
+ "books_classic": {
+  "size": [
+   0.551,
+   0.237,
+   0.163
+  ],
+  "tris": 35028,
+  "kb": 687,
+  "source": "Poly Haven book_encyclopedia_set_01"
+ },
+ "boombox": {
+  "size": [
+   0.724,
+   0.47,
+   0.186
+  ],
+  "tris": 10168,
+  "kb": 538,
+  "source": "Poly Haven boombox"
+ },
+ "vase_white": {
+  "size": [
+   0.204,
+   0.4,
+   0.204
+  ],
+  "tris": 10296,
+  "kb": 129,
+  "source": "Poly Haven ceramic_vase_01"
+ },
+ "alarm_clock": {
+  "size": [
+   0.132,
+   0.174,
+   0.067
+  ],
+  "tris": 8985,
+  "kb": 283,
+  "source": "Poly Haven alarm_clock_01"
+ },
+ "basket": {
+  "size": [
+   0.383,
+   0.117,
+   0.295
+  ],
+  "tris": 22000,
+  "kb": 552,
+  "source": "Poly Haven wicker_basket_01"
+ },
+ "armchair_tufted": {
+  "size": [
+   0.848,
+   1.065,
+   0.766
+  ],
+  "tris": 5626,
+  "kb": 469,
+  "source": "Poly Haven ArmChair_01"
+ },
+ "armchair_green": {
+  "size": [
+   0.673,
+   1.059,
+   0.664
+  ],
+  "tris": 4213,
+  "kb": 311,
+  "source": "Poly Haven GreenChair_01"
+ },
+ "rocking_chair": {
+  "size": [
+   0.708,
+   0.995,
+   0.833
+  ],
+  "tris": 11866,
+  "kb": 338,
+  "source": "Poly Haven Rockingchair_01"
+ },
+ "armchair_modern": {
+  "size": [
+   0.82,
+   1.023,
+   0.987
+  ],
+  "tris": 8916,
+  "kb": 370,
+  "source": "Poly Haven modern_arm_chair_01"
+ },
+ "armchair_chinese": {
+  "size": [
+   0.848,
+   1.587,
+   0.789
+  ],
+  "tris": 2675,
+  "kb": 226,
+  "source": "Poly Haven chinese_armchair"
+ },
+ "sofa_two": {
+  "size": [
+   1.807,
+   0.709,
+   0.818
+  ],
+  "tris": 2728,
+  "kb": 187,
+  "source": "Poly Haven sofa_02"
+ },
+ "daybed_vintage": {
+  "size": [
+   1.973,
+   1.127,
+   0.855
+  ],
+  "tris": 2715,
+  "kb": 492,
+  "source": "Poly Haven vintage_day_bed"
+ },
+ "chair_dining": {
+  "size": [
+   0.434,
+   0.973,
+   0.576
+  ],
+  "tris": 21999,
+  "kb": 348,
+  "source": "Poly Haven dining_chair_02"
+ },
+ "ottoman": {
+  "size": [
+   0.885,
+   0.624,
+   0.621
+  ],
+  "tris": 4240,
+  "kb": 357,
+  "source": "Poly Haven Ottoman_01"
+ },
+ "stool_wooden": {
+  "size": [
+   0.425,
+   0.437,
+   0.442
+  ],
+  "tris": 10946,
+  "kb": 570,
+  "source": "Poly Haven wooden_stool_01"
+ },
+ "planter_box": {
+  "size": [
+   0.913,
+   0.425,
+   0.414
+  ],
+  "tris": 8094,
+  "kb": 406,
+  "source": "Poly Haven planter_box_01"
+ },
+ "clock_grandfather": {
+  "size": [
+   0.626,
+   2.191,
+   0.427
+  ],
+  "tris": 8582,
+  "kb": 412,
+  "source": "Poly Haven vintage_grandfather_clock_01"
+ },
+ "chest_treasure": {
+  "size": [
+   0.959,
+   0.619,
+   0.523
+  ],
+  "tris": 25378,
+  "kb": 839,
+  "source": "Poly Haven treasure_chest"
+ },
+ "basket_tall": {
+  "size": [
+   0.347,
+   0.2,
+   0.254
+  ],
+  "tris": 17850,
+  "kb": 704,
+  "source": "Poly Haven wicker_basket_02"
+ },
+ "nightstand_classic": {
+  "size": [
+   0.568,
+   0.7,
+   0.424
+  ],
+  "tris": 2002,
+  "kb": 180,
+  "source": "Poly Haven ClassicNightstand_01"
+ },
+ "nightstand_painted": {
+  "size": [
+   0.505,
+   0.616,
+   0.509
+  ],
+  "tris": 470,
+  "kb": 304,
+  "source": "Poly Haven painted_wooden_nightstand"
+ },
+ "sidetable_round": {
+  "size": [
+   0.55,
+   0.551,
+   0.45
+  ],
+  "tris": 2756,
+  "kb": 206,
+  "source": "Poly Haven side_table_01"
+ },
+ "sidetable_tall": {
+  "size": [
+   0.384,
+   0.761,
+   0.384
+  ],
+  "tris": 6408,
+  "kb": 196,
+  "source": "Poly Haven side_table_tall_01"
+ },
+ "table_small": {
+  "size": [
+   0.916,
+   0.533,
+   0.44
+  ],
+  "tris": 3410,
+  "kb": 161,
+  "source": "Poly Haven small_wooden_table_01"
+ },
+ "coffeetable_modern": {
+  "size": [
+   0.6,
+   0.39,
+   1.202
+  ],
+  "tris": 4504,
+  "kb": 200,
+  "source": "Poly Haven modern_coffee_table_01"
+ },
+ "console_classic": {
+  "size": [
+   1.543,
+   0.949,
+   0.589
+  ],
+  "tris": 7566,
+  "kb": 383,
+  "source": "Poly Haven ClassicConsole_01"
+ },
+ "dresser_vintage": {
+  "size": [
+   1.715,
+   1.091,
+   1.007
+  ],
+  "tris": 5184,
+  "kb": 323,
+  "source": "Poly Haven vintage_wooden_drawer_01"
+ },
+ "desk_metal": {
+  "size": [
+   2,
+   0.788,
+   0.947
+  ],
+  "tris": 6898,
+  "kb": 218,
+  "source": "Poly Haven metal_office_desk"
+ },
+ "stool_carved": {
+  "size": [
+   0.301,
+   0.418,
+   0.301
+  ],
+  "tris": 1514,
+  "kb": 252,
+  "source": "Poly Haven WoodenTable_02"
+ },
+ "shelf_classic": {
+  "size": [
+   1.003,
+   2.08,
+   0.257
+  ],
+  "tris": 182,
+  "kb": 349,
+  "source": "Poly Haven Shelf_01"
+ },
+ "cabinet_painted": {
+  "size": [
+   1.195,
+   1.182,
+   0.617
+  ],
+  "tris": 2227,
+  "kb": 259,
+  "source": "Poly Haven painted_wooden_cabinet"
+ },
+ "bookshelf_worn": {
+  "size": [
+   1.374,
+   2.063,
+   0.581
+  ],
+  "tris": 10106,
+  "kb": 632,
+  "source": "Poly Haven wooden_bookshelf_worn"
+ },
+ "cabinet_vintage": {
+  "size": [
+   2.022,
+   2.235,
+   0.67
+  ],
+  "tris": 22007,
+  "kb": 624,
+  "source": "Poly Haven vintage_cabinet_01"
+ },
+ "desklamp_arm": {
+  "size": [
+   0.202,
+   0.893,
+   0.614
+  ],
+  "tris": 21998,
+  "kb": 587,
+  "source": "Poly Haven desk_lamp_arm_01"
+ },
+ "chandelier": {
+  "size": [
+   0.746,
+   0.798,
+   0.816
+  ],
+  "tris": 26860,
+  "kb": 498,
+  "source": "Poly Haven Chandelier_01"
+ },
+ "pendant_industrial": {
+  "size": [
+   0.55,
+   1.355,
+   0.55
+  ],
+  "tris": 9530,
+  "kb": 562,
+  "source": "Poly Haven hanging_industrial_lamp"
+ },
+ "pendant_caged": {
+  "size": [
+   1.162,
+   0.75,
+   0.315
+  ],
+  "tris": 22000,
+  "kb": 610,
+  "source": "Poly Haven caged_hanging_light"
+ },
+ "lamp_pipe": {
+  "size": [
+   0.183,
+   0.364,
+   0.262
+  ],
+  "tris": 8626,
+  "kb": 406,
+  "source": "Poly Haven industrial_pipe_lamp"
+ },
+ "lantern": {
+  "size": [
+   0.122,
+   0.294,
+   0.097
+  ],
+  "tris": 22415,
+  "kb": 521,
+  "source": "Poly Haven Lantern_01"
+ },
+ "vase_ceramic_2": {
+  "size": [
+   0.218,
+   0.309,
+   0.218
+  ],
+  "tris": 11128,
+  "kb": 330,
+  "source": "Poly Haven ceramic_vase_02"
+ },
+ "vase_ceramic_3": {
+  "size": [
+   0.112,
+   0.414,
+   0.112
+  ],
+  "tris": 11136,
+  "kb": 349,
+  "source": "Poly Haven ceramic_vase_03"
+ },
+ "vase_ceramic_4": {
+  "size": [
+   0.181,
+   0.342,
+   0.181
+  ],
+  "tris": 9000,
+  "kb": 236,
+  "source": "Poly Haven ceramic_vase_04"
+ },
+ "vase_brass": {
+  "size": [
+   0.227,
+   0.692,
+   0.227
+  ],
+  "tris": 21440,
+  "kb": 295,
+  "source": "Poly Haven brass_vase_01"
+ },
+ "vase_antique": {
+  "size": [
+   0.255,
+   0.44,
+   0.255
+  ],
+  "tris": 9408,
+  "kb": 205,
+  "source": "Poly Haven antique_ceramic_vase_01"
+ },
+ "clock_mantel": {
+  "size": [
+   0.342,
+   0.16,
+   0.126
+  ],
+  "tris": 21998,
+  "kb": 426,
+  "source": "Poly Haven mantel_clock_01"
+ },
+ "elephant_wooden": {
+  "size": [
+   0.109,
+   0.096,
+   0.058
+  ],
+  "tris": 2752,
+  "kb": 344,
+  "source": "Poly Haven carved_wooden_elephant"
+ },
+ "bowl_wooden": {
+  "size": [
+   0.313,
+   0.094,
+   0.309
+  ],
+  "tris": 14122,
+  "kb": 363,
+  "source": "Poly Haven wooden_bowl_01"
+ },
+ "cassette_player": {
+  "size": [
+   0.129,
+   0.237,
+   0.049
+  ],
+  "tris": 4830,
+  "kb": 401,
+  "source": "Poly Haven cassette_player"
+ },
+ "cat_statue": {
+  "size": [
+   0.153,
+   0.283,
+   0.25
+  ],
+  "tris": 11950,
+  "kb": 788,
+  "source": "Poly Haven concrete_cat_statue"
+ },
+ "tv_retro": {
+  "size": [
+   0.6,
+   0.457,
+   0.471
+  ],
+  "tris": 1918,
+  "kb": 235,
+  "source": "Poly Haven Television_01"
+ },
+ "bust_marble": {
+  "size": [
+   0.272,
+   0.515,
+   0.3
+  ],
+  "tris": 17456,
+  "kb": 411,
+  "source": "Poly Haven marble_bust_01"
+ },
+ "clock_station": {
+  "size": [
+   0.32,
+   0.32,
+   0.047
+  ],
+  "tris": 3658,
+  "kb": 195,
+  "source": "Poly Haven wall_clock"
+ },
+ "mirror_ornate": {
+  "size": [
+   0.486,
+   0.744,
+   0.026
+  ],
+  "tris": 14246,
+  "kb": 270,
+  "source": "Poly Haven ornate_mirror_01"
+ },
+ "dartboard": {
+  "size": [
+   0.451,
+   0.451,
+   0.04
+  ],
+  "tris": 6800,
+  "kb": 695,
+  "source": "Poly Haven dartboard"
+ }
+}

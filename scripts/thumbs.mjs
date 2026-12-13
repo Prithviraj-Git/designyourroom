@@ -1,0 +1,4 @@
+// Small pictures of each view for the picker, cut from the views themselves.
+import sharp from 'sharp'
+for (const [name, file, box] of [['street', 'street.webp', [960, 330, 620, 460]], ['highrise', 'highrise.webp', [560, 260, 760, 560]], ['mountains', 'mountains-1225.webp', [700, 480, 560, 410]], ['lake', 'lake-1735.webp', [700, 480, 560, 410]], ['beach', 'beach.webp', [520, 330, 900, 664]], ['forest', 'forest.webp', [420, 200, 900, 664]], ['garden', 'garden.webp', [820, 300, 900, 664]], ['snow', 'snow.webp', [280, 280, 900, 664]], ['desert', 'desert.webp', [420, 300, 1100, 812]]])
+  await sharp(`public/views/${file}`).extract({ left: box[0], top: box[1], width: box[2], height: box[3] }).resize(168, 124, { fit: 'cover' }).modulate(name === 'highrise' ? { brightness: 1.5 } : {}).webp({ quality: 84 }).toFile(`public/views/thumb-${name}.webp`)

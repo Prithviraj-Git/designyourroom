@@ -1,0 +1,164 @@
+import { KIT } from './kit'
+import models from './models.json'
+import { GALLERY_SIZE, galleryWidth } from './gallery'
+
+export type Role = 'bed' | 'desk' | 'deskchair' | 'lounge' | 'media' | 'screen' | 'shelf' | 'rug' | 'floorlamp' | 'side' | 'tabletop' | 'floor' | 'mat' | 'mirror' | 'piano' | 'bench' | 'pendant' | 'fan' | 'cushions'
+export type Piece = { label: string; role: Role; size: [number, number, number]; virtual?: boolean; look: string; turn?: number }
+
+const m = models as unknown as Record<string, { size: [number, number, number] }>
+const p = (id: string, label: string, role: Role, look: string, turn = 0): [string, Piece] => [id, { label, role, look, turn, size: m[id].size }]
+const v = (id: string, label: string, role: Role, look: string, size: [number, number, number]): [string, Piece] => [id, { label, role, look, size, virtual: true }]
+
+/** The library of real, scanned objects. What is not in here gets made from scratch (see made.ts). */
+export const CATALOG: Record<string, Piece> = Object.fromEntries([
+  p('bed_walnut', 'Walnut arch bed', 'bed', 'mid-century; the frame is always dark walnut, only the linen headboard and bedding take a colour'),
+  p('bed_grey', 'Grey platform bed', 'bed', 'modern, low, upholstered all over in fabric, so the whole bed takes any colour'),
+  p('desk_hairpin', 'Hairpin walnut desk', 'desk', 'compact, walnut, black hairpin legs'),
+  p('desk_birch', 'Solid birch desk', 'desk', 'large, pale rustic wood'),
+  p('chair_gaming', 'Racing gaming chair', 'deskchair', 'black and white, high back'),
+  p('chair_velvet', 'Sapphire velvet chair', 'deskchair', 'deep blue velvet, chrome'),
+  p('chair_mesh', 'Mesh office chair', 'deskchair', 'black, ergonomic, for long days'),
+  p('armchair_linen', 'Linen armchair', 'lounge', 'cream channels, dark wood arms'),
+  p('lounge_leather', 'Leather lounge chair', 'lounge', 'brown leather, swivel, iconic'),
+  p('beanbag_grey', 'Grey bean bag', 'lounge', 'soft, casual, low'),
+  p('tvstand_walnut', 'Low walnut media unit', 'media', 'mid-century, slim'),
+  p('tvstand_oak', 'Oak cube media unit', 'media', 'golden oak, open storage'),
+  v('tv_modern', 'Slim TV', 'screen', 'thin 55 inch', [1.24, 0.75, 0.2]),
+  v('monitor_wide', 'Wide monitor', 'screen', 'ultrawide with keyboard, for desks', [0.8, 0.5, 0.2]),
+  p('shelf_ladder', 'Walnut ladder shelf', 'shelf', 'five tiers, dark wood'),
+  p('shelf_metal', 'Open metal shelf', 'shelf', 'black frame, oak boards, airy'),
+  p('rug_ivory', 'Ivory woven rug', 'rug', 'large, off-white'),
+  p('rug_lines', 'Geometric line rug', 'rug', 'cream with charcoal lines'),
+  p('floorlamp_arc', 'Brass reading lamp', 'floorlamp', 'directed light, antique metal'),
+  p('floorlamp_column', 'Column floor lamp', 'floorlamp', 'soft white shade, brass'),
+  p('nightstand_walnut', 'Two-tone nightstand', 'side', 'black and walnut drawers'),
+  p('sidetable_elm', 'Elm side table', 'side', 'elm top, black metal'),
+  p('desklamp_black', 'Task lamp', 'tabletop', 'black and brass, adjustable'),
+  p('plant_small', 'Little succulent', 'tabletop', 'white pot'),
+  p('vase_white', 'White vase', 'tabletop', 'glazed ceramic'),
+  p('books_classic', 'Row of old books', 'tabletop', 'leather-bound'),
+  p('boombox', 'Boombox', 'tabletop', 'retro, black'),
+  p('console', 'Game console', 'tabletop', 'black; this is the PS5, Xbox or any console, for the media unit'),
+  p('alarm_clock', 'Twin-bell clock', 'tabletop', 'mint, vintage'),
+  p('plant_tall', 'Tall potted plant', 'floor', 'airy green in an urn; terracotta unless it gets a color'),
+  p('plant_leafy', 'Big leafy plant', 'floor', 'lush, in a pot; terracotta unless it gets a color'),
+  p('basket', 'Wicker basket', 'floor', 'woven storage; also a small pet bed'),
+  p('dumbbells', 'Dumbbell rack', 'floor', 'three pairs on a stand'),
+  p('mat_grey', 'Exercise mat', 'mat', 'thick, dark grey'),
+  p('mirror_arch', 'Arched mirror', 'mirror', 'iron frame'),
+  v('piano_digital', 'Digital piano', 'piano', '88 keys on a black stand', [1.32, 0.82, 0.36]),
+  p('piano_bench', 'Padded piano bench', 'bench', 'black, folding'),
+  p('cushions', 'Zigzag cushions', 'cushions', 'orange and plum, for a bed'),
+  v('ceiling_fan', 'Ceiling fan', 'fan', 'three walnut blades, black motor, really spins', [1.3, 0.36, 1.3]),
+  p('pendant_globe', 'Globe pendant', 'pendant', 'ceiling light, white glass'),
+  v('throw_blanket', 'Wool throw', 'cushions', 'folded over the foot of the bed, any colour', [1.5, 0.05, 0.6]),
+  v('pillows', 'Linen pillows', 'cushions', 'three big soft pillows propped up against the headboard, any colour', [1.3, 0.5, 0.34]),
+  v('bed_glow', 'Headboard glow', 'cushions', 'a light strip hidden behind the headboard that washes the wall with warm light in the evening; color sets the light', [1.4, 0.03, 0.03]),
+  // The wider set (Poly Haven, CC0): older, odder and more varied than the first, so two rooms rarely share a look.
+  p('armchair_tufted', 'Tufted bergere armchair', 'lounge', 'French, button-tufted grey velvet, black carved frame; the fabric takes a color'),
+  p('armchair_green', 'Victorian parlour chair', 'lounge', 'small, upright, dark green velvet, carved dark wood; the fabric takes a color'),
+  p('armchair_modern', 'Leather and oak armchair', 'lounge', 'boxy black leather cushions in a pale oak frame, 1970s'),
+  p('armchair_chinese', 'Ming yoke-back chair', 'lounge', 'tall, slim, dark rosewood, formal'),
+  p('rocking_chair', 'Wooden rocking chair', 'lounge', 'dark turned wood, farmhouse'),
+  p('sofa_two', 'Chesterfield sofa', 'lounge', 'two seats, black tufted leather, low; 1.8 m wide, so only in a room with space'),
+  p('daybed_vintage', 'Vintage daybed', 'lounge', 'carved wood frame, floral cushions, a place to nap; 2 m wide, so only in a room with space'),
+  p('chair_dining', 'Leather side chair', 'deskchair', 'high padded back in dark brown leather, no wheels'),
+  p('desk_metal', 'Steel tanker desk', 'desk', 'big grey 1960s office desk with drawers; takes a color'),
+  p('nightstand_classic', 'Black lacquer nightstand', 'side', 'carved, open shelf below, antique'),
+  p('nightstand_painted', 'Blue painted nightstand', 'side', 'country style, one drawer, slim legs; takes a color'),
+  p('sidetable_round', 'Two-tier wooden table', 'side', 'square, warm wood, a lower shelf'),
+  p('sidetable_tall', 'Tall plant stand', 'side', 'slim, dark turned wood, small round top'),
+  p('stool_carved', 'Carved drum stool', 'side', 'low, round, dark wood; a tiny bedside or a perch'),
+  p('console_classic', 'Carved black console', 'media', 'ornate baroque table, tall; for a TV, records or a display'),
+  p('dresser_vintage', 'Apothecary chest', 'media', 'wide chest of many small drawers, worn wood'),
+  p('shelf_classic', 'Tall grey bookcase', 'shelf', 'slim, painted, six shelves; takes a color'),
+  p('bookshelf_worn', 'Worn wooden bookcase', 'shelf', 'wide, deep, weathered brown wood'),
+  p('cabinet_painted', 'Whitewashed cupboard', 'shelf', 'chest-high farmhouse cupboard with two doors, distressed white; takes a color'),
+  p('cabinet_vintage', 'Vintage dresser hutch', 'shelf', 'very large dark wood hutch with glass doors, 2 m wide; one per room, for collectors'),
+  p('ottoman', 'Leather ottoman', 'floor', 'tufted black leather footstool'),
+  p('stool_wooden', 'Milking stool', 'floor', 'three legs, worn wood'),
+  p('table_small', 'Low wooden bench', 'floor', 'slatted shelf below; for shoes, bags or plants'),
+  p('coffeetable_modern', 'Glass coffee table', 'floor', 'low, pale wood frame, glass top'),
+  p('planter_box', 'Wooden crate planter', 'floor', 'rough planks, empty'),
+  p('chest_treasure', 'Old travel trunk', 'floor', 'domed lid, leather and brass straps'),
+  p('clock_grandfather', 'Grandfather clock', 'floor', 'tall dark case, brass face'),
+  p('chandelier', 'Brass chandelier', 'pendant', 'six arms, frosted glass shades, classic'),
+  p('pendant_industrial', 'Factory pendant', 'pendant', 'green enamel shade on a long cord'),
+  p('pendant_caged', 'Linear bar pendant', 'pendant', 'long black bar on two rods, modern'),
+  p('desklamp_arm', 'Orange architect lamp', 'tabletop', 'tall spring-arm lamp, bright orange'),
+  p('lamp_pipe', 'Black banker lamp', 'tabletop', 'small, curved neck, glossy black'),
+  p('lantern', 'Oil lantern', 'tabletop', 'small black hurricane lantern that glows'),
+  p('tv_retro', 'Retro tube TV', 'tabletop', '1970s set with dials, for the media unit; it is not a screen and shows nothing'),
+  p('cassette_player', 'Cassette player', 'tabletop', 'pocket tape player, grey'),
+  p('clock_mantel', 'Mantel clock', 'tabletop', 'tambour shape, dark wood'),
+  p('bust_marble', 'Marble bust', 'tabletop', 'classical head in white marble'),
+  p('cat_statue', 'Stone cat', 'tabletop', 'sitting cat in weathered concrete'),
+  p('elephant_wooden', 'Carved elephant', 'tabletop', 'small, warm wood'),
+  p('bowl_wooden', 'Wooden bowl', 'tabletop', 'hand-carved, wavy rim'),
+  p('basket_tall', 'Lidded basket', 'tabletop', 'small woven basket with its lid beside it'),
+  p('vase_ceramic_2', 'Round white jar', 'tabletop', 'wide matte ceramic; takes a color'),
+  p('vase_ceramic_3', 'Tall slim vase', 'tabletop', 'squared white ceramic; takes a color'),
+  p('vase_ceramic_4', 'White jug vase', 'tabletop', 'narrow neck, one small handle; takes a color'),
+  p('vase_brass', 'Tall brass vase', 'tabletop', 'slender, engraved, 70 cm'),
+  p('vase_antique', 'Blue and white vase', 'tabletop', 'painted porcelain, floral'),
+  p('clock_station', 'Station wall clock', 'mirror', 'round, white face, black rim'),
+  p('mirror_ornate', 'Carved arch mirror', 'mirror', 'small, dark carved wood frame'),
+  p('dartboard', 'Dartboard', 'mirror', 'classic bristle board'),
+  ...Object.entries(KIT).map(([id, k]) => v(id, k.label, k.role as Role, k.look, k.size)),
+])
+/** The whole library as the AI reads it: what there is, and where it goes. */
+export const SHOWROOM = (['bed', 'desk', 'deskchair', 'lounge', 'media', 'shelf', 'rug', 'side', 'floorlamp', 'floor', 'tabletop', 'mirror', 'cushions', 'pendant', 'fan', 'screen', 'mat', 'piano', 'bench'] as Role[]).map((r) => `${({ mirror: 'on the wall', tabletop: 'small things', floor: 'on the floor', cushions: 'on the bed', pendant: 'ceiling light (one per room)', fan: 'on the ceiling' } as Record<string, string>)[r] ?? r}: ${Object.entries(CATALOG).filter(([, c]) => c.role === r).map(([id, c]) => `${id} (${c.look})`).join(', ')}`).join('. ')
+/** Mattresses, measured from the models: [half the width, height of the top]. */
+export const MATTRESS: Record<string, [number, number]> = { bed_walnut: [0.755, 0.715], bed_grey: [0.755, 0.515] }
+export const PIECE_IDS = Object.keys(CATALOG) as [string, ...string[]]
+
+export const WALLS = { chalk: '#e9e4da', fog: '#c3c8c6', sage: '#a3ad96', clay: '#c9a48c', terracotta: '#ad6a4c', ochre: '#c99f55', ink: '#36434f', plum: '#5d4350', forest: '#42513f', blush: '#dcbfb0' } as const
+export const FLOORS = ['oak', 'walnut', 'herringbone', 'dark', 'terrazzo', 'tile'] as const
+export const TILE_CENTERS = ['flower', 'star', 'cross', 'diamond', 'rings', 'none'] as const
+export const TILE_CORNERS = ['petals', 'quarter', 'triangles', 'dots', 'none'] as const
+export const TILE_LINES = ['frame', 'diagonal', 'lattice', 'arcs', 'none'] as const
+export const VIEW_IDS = ['street', 'highrise', 'mountains', 'lake', 'beach', 'forest', 'garden', 'snow', 'desert'] as const
+export type View = (typeof VIEW_IDS)[number]
+export const PLACES = ['back-left', 'back-center', 'back-right', 'window', 'left-back', 'left-front', 'right-back', 'right-front'] as const
+export const KINDS = ['sleep', 'work', 'play', 'music', 'read', 'move', 'grow', 'extra'] as const
+export const POSTERS = ['skyline', 'moon', 'waves', 'bauhaus', 'botanical', 'type'] as const
+/** Wall art, with its frame, in metres. Three tall ones make a row. A gallery is eight frames hung as one group (gallery.ts). */
+export const FORMATS = ['tall', 'large', 'wide', 'gallery'] as const
+export type Format = (typeof FORMATS)[number]
+export const ART: Record<Format, [number, number]> = { tall: [0.556, 0.764], large: [0.756, 1.044], wide: [1.336, 0.764], gallery: GALLERY_SIZE }
+/** How the room is finished: plain modern walls, or the cornice, wall panels and deep skirting of an old house. */
+export const TRIMS = ['plain', 'classic'] as const
+export const EFFECTS = ['daylight', 'warmth', 'glow', 'lived_in', 'breeze'] as const
+
+export const ON = ['back', 'walls', 'floor', 'ceiling', 'curtains', 'view'] as const
+export type Surface = (typeof ON)[number]
+export const FINISHES = ['plain', 'pattern', 'mural'] as const
+export const LOOKS = ['matte', 'satin', 'gloss', 'glow'] as const
+export type FinishSpec = { on: Surface; kind: (typeof FINISHES)[number]; name: string; colors: string[]; brief?: string; repeat?: number; look?: (typeof LOOKS)[number]; /** It is in a photo the person added. */ seen?: boolean }
+/** How much real surface one picture covers, in metres. Curtains count the cloth, not the gathered width. */
+export const SPAN: Record<Surface | Screen, [number, number]> = { monitor: [0.782, 0.336], tv: [1.215, 0.685], back: [4.8, 2.7], walls: [5.9, 2.7], floor: [4.8, 4.4], ceiling: [4.8, 4.4], curtains: [1.3, 2.28], view: [8.5, 6] }
+export const SURFACES: Record<Surface, string> = { back: 'Back wall', walls: 'Side walls', floor: 'Floor', ceiling: 'Ceiling', curtains: 'Curtains', view: 'View outside' }
+
+/** Screens are drawn by the same artist as walls. */
+export type Screen = 'monitor' | 'tv'
+export type ArtSpec = Omit<FinishSpec, 'on'> & { on: Surface | Screen }
+export const screenOf = (id?: string): Screen | null => (id === 'monitor_wide' ? 'monitor' : id === 'tv_modern' ? 'tv' : null)
+export const screenArt = (on: Screen, shows: string): ArtSpec => ({ on, kind: 'mural', name: 'Screen', colors: [], brief: shows })
+export const drawn = (f?: FinishSpec): f is FinishSpec => !!f && f.kind !== 'plain' && !!f.brief
+/** What a drawn poster is kept under. */
+export const posterKey = (p: Pick<PosterSpec, 'title' | 'brief' | 'colors' | 'format'>) => JSON.stringify([p.title, p.brief, p.colors, p.format === 'gallery' ? 'gallery' : p.format === 'wide'])
+/** Size and shine are not part of the key, so changing those never redraws anything. */
+export const skinKey = (f: ArtSpec) => JSON.stringify([f.on, f.kind, f.name, f.colors, f.brief])
+/** A name from the list above, or any hex. */
+export type WallColor = keyof typeof WALLS | (string & {})
+export const shade = (c: string) => (WALLS as Record<string, string>)[c] ?? c
+export type Place = (typeof PLACES)[number]
+export type ZoneSpec = { kind: (typeof KINDS)[number]; name: string; place: Place; note: string; pieces: string[] }
+/** cols is set by the layout, never written in the program: how many columns of a gallery fit the wall. */
+export const artSize = (p: { format: Format; cols?: number }): [number, number] => (p.format === 'gallery' ? [galleryWidth(p.cols), GALLERY_SIZE[1]] : ART[p.format])
+export type PosterSpec = { cols?: number; seen?: boolean; brief?: string; at?: number[]; format: Format; title: string; style: (typeof POSTERS)[number]; colors: string[]; zone: (typeof KINDS)[number] }
+export type TileSpec = { name: string; center: (typeof TILE_CENTERS)[number]; corner: (typeof TILE_CORNERS)[number]; line: (typeof TILE_LINES)[number]; colors: string[] }
+export type ShellSpec = { trim?: (typeof TRIMS)[number]; finishes?: FinishSpec[]; light?: string; tile?: TileSpec; floor: (typeof FLOORS)[number]; wall: WallColor; accent: WallColor; time: number; view: View }
+export type MomentSpec = { time: number; label: string }
+export type DialSpec = { effect: (typeof EFFECTS)[number]; label: string; low: string; high: string; value: number }
+export const ROOM = { W: 4.8, D: 4.4, H: 2.7, window: { z: -0.15, w: 1.9, sill: 0.85, top: 2.3 }, door: { z: 1.45, w: 0.9, h: 2.08 } }

@@ -1,0 +1,86 @@
+{
+ "mountains": [
+  {
+   "h": 6.33,
+   "file": "mountains-633.webp"
+  },
+  {
+   "h": 7.05,
+   "file": "mountains-705.webp"
+  },
+  {
+   "h": 8.35,
+   "file": "mountains-835.webp"
+  },
+  {
+   "h": 9.5,
+   "file": "mountains-950.webp"
+  },
+  {
+   "h": 12.25,
+   "file": "mountains-1225.webp"
+  },
+  {
+   "h": 14.7,
+   "file": "mountains-1470.webp"
+  },
+  {
+   "h": 17.2,
+   "file": "mountains-1720.webp"
+  },
+  {
+   "h": 17.57,
+   "file": "mountains-1757.webp"
+  },
+  {
+   "h": 17.95,
+   "file": "mountains-1795.webp"
+  }
+ ],
+ "lake": [
+  {
+   "h": 6.33,
+   "file": "lake-633.webp"
+  },
+  {
+   "h": 6.85,
+   "file": "lake-685.webp"
+  },
+  {
+   "h": 8.15,
+   "file": "lake-815.webp"
+  },
+  {
+   "h": 10.1,
+   "file": "lake-1010.webp"
+  },
+  {
+   "h": 12.3,
+   "file": "lake-1230.webp"
+  },
+  {
+   "h": 14.1,
+   "file": "lake-1410.webp"
+  },
+  {
+   "h": 16.1,
+   "file": "lake-1610.webp"
+  },
+  {
+   "h": 17.35,
+   "file": "lake-1735.webp"
+  },
+  {
+   "h": 17.85,
+   "file": "lake-1785.webp"
+  },
+  {
+   "h": 18.3,
+   "file": "lake-1830.webp"
+  },
+  {
+   "h": 19.4,
+   "file": "lake-1940.webp"
+  }
+ ]
+}

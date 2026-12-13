@@ -1,0 +1,92 @@
+// Builds the ready shelf of common objects once, with the same AI maker the app uses, and stores them in src/kit.json.
+// Run: node scripts/make-kit.mts            builds what is missing
+//      node scripts/make-kit.mts typewriter  builds those again
+import { readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'vite'
+type Row = [id: string, label: string, role: string, size: [number, number, number], look: string, brief: string]
+const LIST: Row[] = [
+  // small things
+  ['turntable', 'Record player', 'tabletop', [0.42, 0.15, 0.34], 'walnut base, record on it', 'A walnut turntable with a black vinyl record with fine grooves and an orange centre label on a silver platter, a slim metal tonearm on a pivot, two small knobs, short feet.'],
+  ['vinyl_row', 'Row of vinyl records', 'tabletop', [0.3, 0.31, 0.3], 'colourful sleeves', 'About fourteen upright record sleeves side by side with their spines to the front, each 0.31 tall and 0.3 deep, thin, in muted reds, mustard, teal, cream and navy, two leaning slightly.'],
+  ['record_crate', 'Crate of records', 'floor', [0.42, 0.36, 0.36], 'wooden crate full of vinyl', 'A slatted pine crate packed with record sleeves standing face forward in many faded colours, their tops rising just above the rim, one pulled up higher showing a plain circle cover.'],
+  ['typewriter', 'Typewriter', 'tabletop', [0.32, 0.2, 0.3], '1960s, sea green', 'A 1960s portable typewriter in sea green enamel: rounded body, four stepped rows of round cream keys, black platen roller with side knobs, a chrome return lever, a sheet of cream paper standing in the roller.'],
+  ['camera_film', 'Film camera', 'tabletop', [0.15, 0.1, 0.09], 'leather and chrome', 'A 35 mm film camera: chrome top plate with dials and a viewfinder hump, black leather body, a big round lens with knurled rings facing front.'],
+  ['camera_row', 'Three old cameras', 'tabletop', [0.4, 0.16, 0.12], 'a small collection', 'A row of three different vintage cameras side by side: a boxy brown box camera, a chrome and black rangefinder, and a folding camera with open leather bellows. Lenses face front.'],
+  ['books_mixed', 'Row of paperbacks', 'tabletop', [0.3, 0.24, 0.16], 'many colours and heights', 'About twelve upright books side by side, spines to the front, varied heights from 0.17 to 0.24 and thicknesses from 0.015 to 0.035, in muted terracotta, navy, cream, olive, mustard, plum, with thin contrasting bands on some spines; the last one leans on the others.'],
+  ['books_stack', 'Stack of books', 'tabletop', [0.24, 0.14, 0.17], 'five lying flat', 'Five hardback books lying flat in a slightly untidy stack, each turned a few degrees, cream page edges visible between coloured covers in teal, rust, cream, navy and ochre.'],
+  ['magazines', 'Pile of magazines', 'tabletop', [0.24, 0.05, 0.3], 'well thumbed', 'A low pile of eight thin magazines, slightly offset and turned, the top cover a muted coral with a large cream circle on it.'],
+  ['mug_coffee', 'Mug of coffee', 'tabletop', [0.12, 0.095, 0.085], 'speckled stoneware', 'A cream stoneware mug with a raw clay foot, a curved handle on the right and dark coffee just below the rim.'],
+  ['coffee_set', 'Coffee pot and cups', 'tabletop', [0.34, 0.22, 0.22], 'stovetop pot on a tray', 'A round walnut tray with an octagonal aluminium moka pot with black handle and knob, and two small white espresso cups with saucers.'],
+  ['tea_set', 'Teapot and cups', 'tabletop', [0.36, 0.17, 0.24], 'celadon glaze', 'A bamboo tray with a round celadon teapot with a curved spout, side handle and lid knob, and two small handleless cups.'],
+  ['photo_frames', 'Family photo frames', 'tabletop', [0.34, 0.22, 0.1], 'three sizes', 'Three standing picture frames leaning slightly back, overlapping: a walnut one 0.22 tall, a brass one 0.16 tall and a small white one, each with a cream mat and a soft sepia picture made of simple shapes.'],
+  ['candles', 'Three candles', 'tabletop', [0.24, 0.2, 0.12], 'brass holders, lit', 'Three ivory candles of different heights, two slim in brass holders and one thick pillar on a small dish, each with a tiny warm glowing flame.'],
+  ['globe', 'Desk globe', 'tabletop', [0.26, 0.34, 0.24], 'brass arm', 'A desk globe in faded blue with simple tan land shapes, tilted on a brass half ring arm, on a turned dark wooden base.'],
+  ['chess_set', 'Chess board', 'tabletop', [0.36, 0.1, 0.36], 'a game in progress', 'A walnut and maple chess board with a thin frame, eight by eight squares, and about twelve turned pieces in cream and dark brown standing on their squares mid game.'],
+  ['headphones', 'Headphones on a stand', 'tabletop', [0.19, 0.27, 0.12], 'over-ear', 'Black over-ear headphones with tan leather cushions hanging from the arched top of a slim walnut stand on a round base.'],
+  ['microphone', 'Studio microphone', 'tabletop', [0.2, 0.34, 0.2], 'on a desk stand', 'A large-capsule studio microphone with a silver mesh head held upright in a shock mount ring, on a short desk stand with a heavy round black base, a round black pop filter in front.'],
+  ['radio_old', 'Old radio', 'tabletop', [0.36, 0.22, 0.17], 'walnut and cloth', 'A 1950s tabletop radio with a rounded walnut case, woven cream speaker cloth on the left, a glowing amber round dial on the right and two ivory knobs below.'],
+  ['lava_lamp', 'Lava lamp', 'tabletop', [0.12, 0.36, 0.12], 'orange glow', 'A lava lamp: brushed metal cone base and cap, a tapered glass body filled with amber liquid and four soft glowing orange blobs of different sizes.'],
+  ['trophies', 'Trophies and medals', 'tabletop', [0.34, 0.28, 0.12], 'gold and silver', 'A tall gold cup with two handles on a black base, a smaller silver cup, and a gold medal on a blue ribbon draped over a little stand.'],
+  ['protein_tub', 'Protein tub and shaker', 'tabletop', [0.34, 0.28, 0.2], 'for after training', 'A big round black tub with a wide screw lid and a red and white label band, next to a clear grey shaker bottle with a red flip lid.'],
+  ['toolbox', 'Open toolbox', 'tabletop', [0.36, 0.22, 0.18], 'red metal', 'A red metal toolbox with a long handle bar, open on top, with a hammer, screwdrivers with yellow handles, pliers and a spirit level sticking out.'],
+  ['robot_small', 'Little robot', 'tabletop', [0.18, 0.26, 0.14], 'home-made', 'A friendly home-made desktop robot: boxy brushed metal body with visible bolts, round glowing blue eyes, a wire antenna, orange joints, two small arms with pincers and stubby tracks.'],
+  ['laptop', 'Laptop', 'tabletop', [0.33, 0.23, 0.24], 'open, silver', 'An open slim silver laptop, the lid leaning back a little, dark keyboard with rows of keys, a trackpad, and a softly glowing pale blue screen with a few simple window shapes.'],
+  ['pen_cup', 'Pens and notebooks', 'tabletop', [0.26, 0.2, 0.18], 'for ideas', 'A terracotta cup full of pencils, pens and a brush in different colours next to two stacked notebooks, the top one with an elastic band and a pencil lying on it.'],
+  ['paints', 'Paints and brushes', 'tabletop', [0.36, 0.22, 0.24], 'well used', 'A glass jar of paint brushes of different sizes, a wooden palette with eight blobs of bright paint, and four small paint tubes lying beside it.'],
+  ['plant_trailing', 'Trailing pothos', 'tabletop', [0.3, 0.3, 0.28], 'spills over the edge', 'A pothos in a round ribbed white pot, with many heart-shaped green leaves on curving stems that rise and then hang over the front and sides of the pot.'],
+  ['cactus_trio', 'Three little cacti', 'tabletop', [0.34, 0.18, 0.12], 'clay pots', 'Three small clay pots in a row on a thin tray: a round ribbed cactus with a pink flower, a tall finger cactus with two arms, and a paddle cactus.'],
+  ['terrarium', 'Terrarium', 'tabletop', [0.22, 0.28, 0.22], 'moss under glass', 'A glass cloche on a wooden base with a mound of moss, small stones, a few tiny ferns and a red and white mushroom inside.'],
+  ['plush_bear', 'Teddy bear', 'tabletop', [0.22, 0.28, 0.18], 'well loved', 'A sitting honey-brown teddy bear with round ears, lighter muzzle, black eyes and nose, stubby arms and legs with paler paw pads, and a small blue bow tie.'],
+  ['board_games', 'Pile of board games', 'tabletop', [0.34, 0.22, 0.28], 'for game night', 'Five flat board game boxes of slightly different sizes stacked untidily, in red, blue, yellow, green and purple with simple shapes on the sides, and two dice and three wooden pawns on top.'],
+  ['game_pads', 'Game controllers', 'tabletop', [0.3, 0.14, 0.16], 'two on a dock', 'Two game controllers, one white and one black, with sticks, buttons and grips, resting upright on a small black dock with a thin glowing cyan line.'],
+  ['sneakers', 'Pair of sneakers', 'floor', [0.26, 0.13, 0.31], 'white and red', 'A pair of low sneakers side by side with toes to the front, white leather with a red heel patch, thick cream soles and laces.'],
+  ['alarm_digital', 'Glowing clock', 'tabletop', [0.2, 0.09, 0.07], 'amber digits', 'A small rounded walnut block clock with glowing amber seven-segment digits reading 10:24 on the front, made of small bars.'],
+  ['vase_dried', 'Dried flowers', 'tabletop', [0.24, 0.44, 0.2], 'clay vase', 'A matt terracotta bottle vase with tall pampas plumes in cream, some thin dried stems with small round seed heads, and two ochre flowers.'],
+  ['sunflowers', 'Fresh flowers', 'tabletop', [0.26, 0.38, 0.24], 'in a glass jar', 'A glass jar with water holding a loose bunch of seven flowers, sunflowers and white daisies, with green leaves and stems at different heights and angles.'],
+  ['fruit_bowl', 'Bowl of fruit', 'tabletop', [0.28, 0.15, 0.28], 'oranges and bananas', 'A wide wooden bowl piled with oranges, two red apples, a green pear and a small bunch of bananas on top.'],
+  ['sewing_machine', 'Sewing machine', 'tabletop', [0.4, 0.3, 0.2], 'black and gold', 'A vintage black sewing machine with gold line details: curved arm, hand wheel on the right, needle and foot, spool of red thread on top, on a wooden base.'],
+  ['telescope_small', 'Binoculars', 'tabletop', [0.17, 0.08, 0.18], 'brass and leather', 'A pair of brass and brown leather binoculars lying flat with its big lenses to the front and a thin strap curled next to it.'],
+  // bigger things that stand on the floor
+  ['guitar_acoustic', 'Acoustic guitar', 'floor', [0.42, 1.08, 0.36], 'on a stand', 'A dreadnought acoustic guitar standing upright on a low black folding stand, leaning back slightly: honey spruce top with a smooth figure-eight body, darker rim, round sound hole with a rosette ring, dark bridge, long dark neck with frets, headstock with six tuning pegs, six thin strings.'],
+  ['guitar_electric', 'Electric guitar', 'floor', [0.38, 1.02, 0.34], 'red, on a stand', 'A solid-body electric guitar standing upright on a low black stand: double-cutaway body in deep red with a cream pickguard, three pickups, metal bridge, knobs, maple neck with frets, headstock with six pegs, six strings.'],
+  ['guitar_amp', 'Guitar amp', 'floor', [0.5, 0.46, 0.26], 'tweed', 'A combo guitar amplifier covered in tan tweed, woven brown speaker cloth with the round speaker just visible, a top control strip with a row of cream knobs and a tiny red light, leather handle on top, metal corners.'],
+  ['tripod_camera', 'Camera on a tripod', 'floor', [0.62, 1.45, 0.6], 'ready to film', 'A black mirrorless camera with a big lens facing front on a tall aluminium tripod with three spread legs, centre column, pan handle, and a small fluffy microphone on top of the camera.'],
+  ['ring_light', 'Ring light', 'floor', [0.5, 1.7, 0.5], 'soft glow, on a stand', 'A large white glowing ring light 0.45 across at the top of a slim black stand with three legs, with a phone clip in the middle of the ring.'],
+  ['softbox', 'Softbox light', 'floor', [0.7, 1.8, 0.6], 'studio light', 'A studio softbox on a tall black light stand: a square box with black sides that widen to a softly glowing white front panel tilted slightly down.'],
+  ['easel', 'Easel with a canvas', 'floor', [0.62, 1.6, 0.6], 'half-finished painting', 'A beech A-frame easel with a third back leg and a ledge, holding a canvas 0.55 by 0.65 with a half-finished abstract landscape in ochre, sage and blue made of flat shapes.'],
+  ['telescope', 'Telescope', 'floor', [0.6, 1.4, 0.75], 'brass, on a tripod', 'A classic brass and dark blue refractor telescope pointing up and to the left on a wooden tripod with three spread legs, with a small finder scope and focus knob.'],
+  ['kettlebells', 'Kettlebells', 'floor', [0.6, 0.28, 0.24], 'three weights', 'Three cast iron kettlebells in a row from small to large with thick looped handles, with a red, a yellow and a blue band around the handles.'],
+  ['weight_bench', 'Bench and barbell', 'floor', [1.3, 1.15, 1.15], 'loaded', 'A flat weight bench with black padded leather top on a dark steel frame, with two uprights behind the head end holding a long horizontal steel barbell along x with two round black plates and a red plate at each side.'],
+  ['skateboard', 'Skateboard', 'floor', [0.21, 0.8, 0.16], 'leaning up', 'A skateboard standing on its tail and leaning slightly back, its underside to the front: curved maple deck with a bold orange and teal stripe graphic, two metal trucks and four cream wheels.'],
+  ['basketball', 'Basketball', 'floor', [0.24, 0.24, 0.24], 'well worn', 'An orange basketball with black curved seams as thin rings around the sphere.'],
+  ['pouf', 'Knitted pouf', 'floor', [0.5, 0.36, 0.5], 'mustard wool', 'A round chunky knitted pouf in mustard wool, squashed sphere with many raised vertical knitted ribs meeting in the centre of the top.'],
+  ['mini_fridge', 'Mini fridge', 'floor', [0.48, 0.82, 0.48], 'retro, mint', 'A rounded retro mini fridge in mint enamel with a chrome handle, chrome trim line, short feet, and a few colourful magnets on the door.'],
+  ['suitcases', 'Stack of suitcases', 'floor', [0.62, 0.62, 0.4], 'travelled', 'Three vintage suitcases stacked flat from large to small in brown, olive and tan leather with darker straps, metal corners, handles on the front and a few travel stickers.'],
+  ['arcade', 'Arcade machine', 'floor', [0.64, 1.7, 0.7], 'glowing screen', 'A classic upright arcade cabinet, dark blue with orange side stripes: glowing marquee at the top, a slanted glowing screen with simple pixel shapes, a control panel with two red joysticks and coloured buttons, a coin door below.'],
+  ['floor_cushions', 'Floor cushions', 'floor', [0.62, 0.34, 0.6], 'three colours', 'Three big square floor cushions stacked a little untidily in rust, ochre and teal woven fabric, with plump sides and piping.'],
+  // on the wall
+  ['shelf_wall', 'Oak wall shelf', 'mirror', [1.0, 0.14, 0.22], 'holds small things', 'A simple floating wall shelf: an oak board 1.0 wide, 0.03 thick and 0.22 deep at the very top, carried by two slim black metal brackets below that meet the wall.'],
+  ['clock_wall', 'Wall clock', 'mirror', [0.36, 0.36, 0.06], 'walnut ring', 'A round wall clock with a walnut rim, cream face, twelve small dark hour marks and two black hands at ten past ten, facing front.'],
+  ['string_lights', 'String lights', 'mirror', [1.8, 0.36, 0.06], 'warm bulbs', 'A dark thin cable hanging along the wall in three gentle swags from four small hooks, with about sixteen small warm glowing bulbs hanging along it.'],
+  ['hat_hooks', 'Hooks with hats', 'mirror', [0.8, 0.5, 0.22], 'coats, hats, bags', 'A walnut rail with five brass hooks on the wall, with a straw hat, a canvas tote bag, a navy cap and a rust scarf hanging from them.'],
+  ['pegboard', 'Tool pegboard', 'mirror', [0.9, 0.65, 0.1], 'everything in reach', 'A birch pegboard with rows of small holes holding a hammer, pliers, scissors, a small saw, a coil of orange cable, a roll of tape and a small shelf with two jars.'],
+  ['guitar_wall', 'Wall guitar', 'mirror', [0.36, 1.0, 0.14], 'sunburst, hanging', 'A sunburst semi-hollow electric guitar hanging vertically on a wall hook by its headstock, body at the bottom with two f-holes, two pickups, tailpiece, dark neck with frets, six strings.'],
+]
+const FILE = new URL('../src/kit.json', import.meta.url), kit = JSON.parse(await readFile(FILE, 'utf8').catch(() => '{}')), again = process.argv.slice(2)
+for (const [id, label, role, size, look] of LIST) if (kit[id]) Object.assign(kit[id], { label, role, size, look })
+for (const id of Object.keys(kit)) if (!LIST.some((r) => r[0] === id)) delete kit[id]
+const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
+const { make } = await s.ssrLoadModule('/server/make.ts'), { localClaude } = await s.ssrLoadModule('/server/local-claude.ts'), { batchReader, partReader } = await s.ssrLoadModule('/src/build.ts')
+const ask = async (body: object) => { const r: Response = await make(new Request('http://l', { method: 'POST', body: JSON.stringify(body) }), { DESIGN_PROVIDER: 'claude' }, localClaude); if (!r.ok) throw new Error(String(r.status)); return (await r.text()) + '\n' }
+const todo = LIST.filter(([id]) => !kit[id] || again.includes(id)), jobs: Row[][] = []
+const small = todo.filter((r) => r[2] === 'tabletop'); while (small.length) jobs.push(small.splice(0, 3)); todo.filter((r) => r[2] !== 'tabletop').forEach((r) => jobs.push([r]))
+const tidy = (n: number) => Math.round(n * 1e4) / 1e4
+const save = ([id, label, role, size, look]: Row, parts: any[]) => { if (!parts || parts.length < 3) { console.log('FAILED', id); return } kit[id] = { label, role, size, look, parts: parts.map((p) => [p.shape, p.finish, p.color, p.size.map(tidy), p.at.map(tidy), p.turn.map(tidy), p.points.map((q: number[]) => q.map(tidy)), p.count, p.step.map(tidy)]) }; console.log(id, parts.length) }
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let j = jobs.shift(); j; j = jobs.shift()) try {
+    if (j.length > 1 || j[0][2] === 'tabletop') { const got = batchReader()(await ask({ things: j.map(([, name, , size, , brief]) => ({ name, size, brief })) })); j.forEach((r, i) => save(r, got[i])) }
+    else { const [, name, role, size, , brief] = j[0]; save(j[0], partReader()(await ask({ name, size, brief, stands: role === 'mirror' ? 'wall' : 'floor' }))) }
+    await writeFile(FILE, JSON.stringify(Object.fromEntries(Object.entries(kit).sort())).replaceAll('},"', '},\n"'))
+  } catch (e) { console.log('FAILED', j.map((r) => r[0]).join(), (e as Error).message) }
+}))
+await s.close(); process.exit(0)

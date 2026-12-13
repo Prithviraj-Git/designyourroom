@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+test-rooms
+exports
+.claude
+.DS_Store
+*.log
