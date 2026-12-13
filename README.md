@@ -12,6 +12,8 @@ Built for the OpenUI "Burn The Chat" buildathon.
 
 **Describe yourself, not your furniture.** Type something like "a travel photographer who edits late among plants", say it out loud, or add a photo of a room you love. The room furnishes itself in front of you, piece by piece.
 
+![The home screen: an empty sunlit room asking "What's your dream room like?", with one box to type in](docs/home.jpg)
+
 **Get a room that is about you.** The furniture, colours, wall art and view outside are chosen for your life, down to small things like a film camera on the desk. If you ask for something unusual, it gets built for you in 3D.
 
 **Make it yours.**
