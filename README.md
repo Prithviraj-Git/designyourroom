@@ -2,6 +2,10 @@
 
 Say what you love doing. Your room designs itself around it, in live 3D.
 
+![A bedroom at dusk: a desk with a photo editing screen, a bed under a world map wall, a green armchair and warm lamps](docs/room.jpg)
+
+*"A travel photographer who edits late among plants, cameras and warm wood."* This is the room it designed, photographed in the app.
+
 Built for the OpenUI "Burn The Chat" buildathon.
 
 ## What you can do
